@@ -1,0 +1,17 @@
+{
+  "name": "gameia-demo",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "../game/public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/mcp", "/.well-known/*"]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "slug": "gameia",
+  "serverJson": {
+    "name": "io.github.Colorado-Startups/gameia",
+    "title": "Gameia (ga-MAY-uh) Character App Factory",
+    "description": "Mother Gaia Character App Factory with 5 archetypes, 9 non-PRC OSS pipelines, and /mcp Worker.",
+    "version": "0.1.0",
+    "websiteUrl": "https://github.com/Colorado-Startups/gameia",
+    "repository": {
+      "url": "https://github.com/Colorado-Startups/gameia",
+      "source": "github"
+    },
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "https://gameia-demo.{subdomain}.workers.dev/mcp",
+        "variables": {
+          "subdomain": {
+            "description": "Your Cloudflare Workers subdomain",
+            "isRequired": true
+          }
+        }
+      }
+    ]
+  }
+}
