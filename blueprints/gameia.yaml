@@ -1,0 +1,36 @@
+# Gameia (ga-MAY-uh) Mother Gaia Blueprint
+id: "gameia"
+name: "Gameia"
+pronunciation: "ga-MAY-uh"
+tagline: "Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub."
+archetype: "custom"
+repo_owner: "Colorado-Startups"
+kit_version: "1.2.0"
+disclosure: "Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying."
+bundle_id_prefix: "org.coloradostartups"
+distribution:
+  linux_free: true
+  store_pro: true
+  store_price_usd: 99
+asset_pipelines:
+  oss_first: true
+  models:
+    - "blender-3d"
+    - "blender-rigify"
+    - "comfyui-flux-schnell"
+    - "shap-e-mit"
+    - "threejs-webgl"
+    - "godot-mcp"
+    - "bevy"
+    - "rive-oss-runtime"
+    - "kokoro-webaudio"
+  optional_paid_adapters:
+    meshy3d: false
+    rive_editor: false
+    elevenlabs: false
+    suno: false
+domain_tools:
+  - "gameia_list_archetypes"
+  - "gameia_validate_blueprint"
+  - "gameia_forge_app"
+  - "gameia_pipeline_status"

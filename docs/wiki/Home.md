@@ -1,0 +1,30 @@
+# Gameia (`ga-MAY-uh`) Wiki
+
+<img src="https://coloradostartups.org/art/avatars/gameia.png" alt="Gameia (ga-MAY-uh) Portrait" width="120">
+
+> Mother Gaia creates complete Colorado Startups character apps with zero paid SaaS dependencies, `0` Worker crons, and deterministic `character-kit v1.2.0` conformance.
+
+```mermaid
+flowchart TB
+  BP["blueprints/<id>.yaml"] --> VAL["validateBlueprint() · Non-PRC Guard"]
+  VAL --> ENG["Public Engine Repo (Apache-2.0 · Linux $0)"]
+  VAL --> PRO["Optional Private Store Wrapper (-pro · $99)"]
+  ENG --> W["Cloudflare /mcp Worker (0 crons)"]
+  ENG --> G["Mother Gaia 3D Stage (Strict CSP · <=25k tris)"]
+  ENG --> C["14 AI Client Packs (packages/pack)"]
+  classDef violet fill:#7C3AED,color:#fff,stroke:#6D28D9;
+  classDef cobalt fill:#2563EB,color:#fff,stroke:#1e40af;
+  classDef emerald fill:#059669,color:#fff,stroke:#047857;
+  classDef amber fill:#D97706,color:#fff,stroke:#B45309;
+  class BP,VAL violet;
+  class ENG,W,G,C emerald;
+  class PRO amber;
+```
+
+## Wiki Index
+
+| Page | Visual Focus |
+|---|---|
+| [[Architecture]] | Dual-repo factory topology, `character-kit v1.2.0` seams, security boundaries |
+| [[Pipelines]] | Non-PRC open-weight stack matrix, license audit, excluded models list |
+| [[Roadmap]] | Wave milestones synced with [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) |
