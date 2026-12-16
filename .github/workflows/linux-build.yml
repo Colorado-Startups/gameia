@@ -9,7 +9,7 @@ jobs:
   linux:
     permissions:
       contents: write
-    uses: Colorado-Startups/character-kit/.github/workflows/linux-build.yml@v1.2.0
+    uses: Colorado-Startups/character-kit/.github/workflows/linux-build.yml@d3ef49dc14e465083c4279e445c00f04ff1980a4 # v1.3.0
     with:
       app-dir: desktop-linux
       architectures: x64

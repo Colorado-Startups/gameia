@@ -1,7 +1,7 @@
 {
   "name": "@colorado-startups/gameia",
   "version": "0.1.0",
-  "description": "Gameia (ga-MAY-uh): Open-source Mother Gaia Character App Factory built on @colorado-startups/character-kit v1.2.0.",
+  "description": "Gameia (ga-MAY-uh): Open-source Mother Gaia Character App Factory built on @colorado-startups/character-kit v1.3.0.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
@@ -16,7 +16,7 @@
     "pack": "node scripts/package-packs.mjs"
   },
   "dependencies": {
-    "@colorado-startups/character-kit": "^1.2.0"
+    "@colorado-startups/character-kit": "^1.3.0"
   },
   "engines": {
     "node": ">=24"

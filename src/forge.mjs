@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.2.0.
+// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.3.0.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import {
+  OPTIONAL_PAID_ADAPTERS as REGISTRY_OPTIONAL_PAID_ADAPTERS,
+  OSS_CREATIVE_STACK,
+  getOssTool,
+  validateOssModelList,
+} from '@colorado-startups/character-kit/registry';
 import {
   generateBlueprintYaml,
   scaffoldCharacterApp,
@@ -22,14 +28,13 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   tagline: 'Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub.',
   archetype: 'custom',
   repoOwner: 'Colorado-Startups',
-  kitVersion: '1.2.0',
+  kitVersion: '1.3.0',
   bundleIdPrefix: 'org.coloradostartups',
   disclosure:
     'Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying.',
   distribution: {
     linuxFree: true,
     storeApp: true,
-    storePro: true,
     storePriceUsd: 99,
   },
   assetPipelines: {
@@ -60,24 +65,62 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   ],
 });
 
-export const OSS_PIPELINE_MATRIX = Object.freeze([
-  { id: 'blender-3d', stage: '3D Modeling & Bake', license: 'GPL-3.0 / Apache-2.0 MCP', origin: 'NL (Non-PRC)', defaultEnabled: true },
-  { id: 'blender-rigify', stage: 'Rigging & Skinning', license: 'GPL-3.0', origin: 'NL (Non-PRC)', defaultEnabled: true },
-  { id: 'comfyui-flux-schnell', stage: 'Concept & Textures', license: 'GPL-3.0 + Apache-2.0', origin: 'DE / OSS (Non-PRC)', defaultEnabled: true },
-  { id: 'shap-e-mit', stage: 'Text/Image to Mesh', license: 'MIT', origin: 'US (Non-PRC)', defaultEnabled: true },
-  { id: 'threejs-webgl', stage: 'Web Stage Viewport', license: 'MIT', origin: 'US / Global (Non-PRC)', defaultEnabled: true },
-  { id: 'godot-mcp', stage: 'Game Engine Export', license: 'MIT', origin: 'Global (Non-PRC)', defaultEnabled: true },
-  { id: 'bevy', stage: 'Native Rust ECS Stage', license: 'MIT / Apache-2.0', origin: 'Global (Non-PRC)', defaultEnabled: true },
-  { id: 'rive-oss-runtime', stage: '2D Vector Playback', license: 'MIT', origin: 'US (Non-PRC)', defaultEnabled: true },
-  { id: 'kokoro-webaudio', stage: 'Voice & Procedural Synth', license: 'Apache-2.0 / WebAudio', origin: 'Global (Non-PRC)', defaultEnabled: true },
-]);
+const OSS_ORIGIN_LABELS = Object.freeze({
+  'blender-3d': 'NL (Non-PRC)',
+  'blender-rigify': 'NL (Non-PRC)',
+  'comfyui-flux-schnell': 'DE / OSS (Non-PRC)',
+  'shap-e-mit': 'US (Non-PRC)',
+  'threejs-webgl': 'US / Global (Non-PRC)',
+  'godot-mcp': 'Global (Non-PRC)',
+  bevy: 'Global (Non-PRC)',
+  'rive-oss-runtime': 'US (Non-PRC)',
+  'kokoro-webaudio': 'Global (Non-PRC)',
+});
 
-export const OPTIONAL_PAID_ADAPTERS = Object.freeze([
-  { id: 'meshy3d', stage: 'Mesh SaaS (BYO Key)', billing: 'Optional paid credit', defaultEnabled: false },
-  { id: 'riveEditor', stage: 'Pro Cloud Editor', billing: 'Optional SaaS seat', defaultEnabled: false },
-  { id: 'elevenLabs', stage: 'Neural Voice API', billing: 'Optional metered API', defaultEnabled: false },
-  { id: 'suno', stage: 'Cloud Soundtrack API', billing: 'Optional subscription', defaultEnabled: false },
-]);
+const PAID_ADAPTER_BILLING = Object.freeze({
+  meshy3d: 'Optional paid credit',
+  riveEditor: 'Optional SaaS seat',
+  elevenLabs: 'Optional metered API',
+  suno: 'Optional subscription',
+});
+
+const OSS_DOMAIN_MAP = new Map(
+  OSS_CREATIVE_STACK.domains.map((domain) => [domain.id, domain]),
+);
+
+export const OSS_PIPELINE_MATRIX = Object.freeze(
+  validateOssModelList(GAMEIA_BLUEPRINT_INPUT.assetPipelines.models).map((validated) => {
+    const tool = getOssTool(validated.id) ?? validated;
+    const domain = OSS_DOMAIN_MAP.get(tool.domain);
+    return Object.freeze({
+      id: tool.id,
+      name: tool.name,
+      domain: tool.domain,
+      stage: domain?.name ?? tool.domain,
+      license: tool.license,
+      origin: OSS_ORIGIN_LABELS[tool.id] ?? 'Global (Non-PRC)',
+      docUrl: tool.docUrl,
+      costUsd: tool.costUsd,
+      defaultEnabled: true,
+    });
+  }),
+);
+
+export const OPTIONAL_PAID_ADAPTERS = Object.freeze(
+  Object.values(REGISTRY_OPTIONAL_PAID_ADAPTERS).map((adapter) => {
+    const domain = OSS_DOMAIN_MAP.get(adapter.domain);
+    return Object.freeze({
+      id: adapter.id,
+      name: adapter.name,
+      domain: adapter.domain,
+      stage: domain?.name ?? adapter.domain,
+      billing: PAID_ADAPTER_BILLING[adapter.id] ?? 'Optional paid',
+      ossDefaultIds: adapter.ossDefaultIds,
+      docUrl: adapter.docUrl,
+      defaultEnabled: adapter.enabledByDefault,
+    });
+  }),
+);
 
 export function loadArchetypes() {
   return Object.entries(STARTER_ARCHETYPES).map(([id, def]) => ({
@@ -157,13 +200,6 @@ const SNAKE_KEY_MAP = {
   ai_clients: 'aiClients',
 };
 
-function syncStoreProFlag(dist) {
-  if (!dist || typeof dist !== 'object') return dist;
-  return dist.storeApp !== undefined && dist.storePro === undefined
-    ? { ...dist, storePro: dist.storeApp }
-    : dist;
-}
-
 function mapBlueprintKeys(node) {
   if (Array.isArray(node)) return node.map(mapBlueprintKeys);
   if (!node || typeof node !== 'object') return node;
@@ -172,7 +208,7 @@ function mapBlueprintKeys(node) {
     const mapped = SNAKE_KEY_MAP[key] || key;
     out[mapped] = mapBlueprintKeys(val);
   }
-  return syncStoreProFlag(out);
+  return out;
 }
 
 /**
@@ -236,63 +272,21 @@ export function loadBlueprintFile(filePath) {
   return parseBlueprintText(text, filePath);
 }
 
-function normalizeStoreAppFiles(bp, rawFiles) {
-  if (!rawFiles || typeof rawFiles !== 'object') return rawFiles;
-  const snake = bp.id.replace(/-/g, '_');
-  const legacyId = `${bp.id}-pro`;
-  const canonicalId = `${bp.id}-app`;
-  const legacyLib = `${snake}_pro_lib`;
-  const canonicalLib = `${snake}_app_lib`;
-  const out = { ...rawFiles };
-
-  if (typeof out['package.json'] === 'string') {
-    const pkg = JSON.parse(out['package.json']);
-    if (pkg.name === legacyId) pkg.name = canonicalId;
-    out['package.json'] = `${JSON.stringify(pkg, null, 2)}\n`;
-  }
-  if (typeof out['app/src-tauri/Cargo.toml'] === 'string') {
-    out['app/src-tauri/Cargo.toml'] = out['app/src-tauri/Cargo.toml']
-      .replace(`name = "${legacyId}"`, `name = "${canonicalId}"`)
-      .replace(`name = "${legacyLib}"`, `name = "${canonicalLib}"`);
-  }
-  if (typeof out['app/src-tauri/src/main.rs'] === 'string') {
-    out['app/src-tauri/src/main.rs'] = out['app/src-tauri/src/main.rs']
-      .replace(`${legacyLib}::run()`, `${canonicalLib}::run()`);
-  }
-  if (typeof out['app/src-tauri/windows/AppxManifest.xml'] === 'string') {
-    out['app/src-tauri/windows/AppxManifest.xml'] = out['app/src-tauri/windows/AppxManifest.xml']
-      .replace(`Executable="${legacyId}.exe"`, `Executable="${canonicalId}.exe"`);
-  }
-  if (typeof out['app/test/store.test.mjs'] === 'string') {
-    out['app/test/store.test.mjs'] = out['app/test/store.test.mjs']
-      .replaceAll(`test('${legacyId} `, `test('${canonicalId} `);
-  }
-  return out;
-}
-
 export function forgeCharacterApp(input) {
-  const normalizedInput = input && typeof input === 'object' && input.distribution
-    ? { ...input, distribution: syncStoreProFlag(input.distribution) }
-    : input;
-  const checked = validateBlueprint(normalizedInput);
+  const checked = validateBlueprint(input);
   if (!checked.ok) {
-    return { ok: false, errors: checked.errors, blueprint: null, engineFiles: null, storeAppFiles: null, storeProFiles: null };
+    return { ok: false, errors: checked.errors, blueprint: null, engineFiles: null, storeAppFiles: null };
   }
   const scaffold = scaffoldCharacterApp(checked.blueprint);
   if (!scaffold.ok) {
-    return { ok: false, errors: scaffold.errors ?? ['Scaffold generation failed'], blueprint: checked.blueprint, engineFiles: null, storeAppFiles: null, storeProFiles: null };
+    return { ok: false, errors: scaffold.errors ?? ['Scaffold generation failed'], blueprint: checked.blueprint, engineFiles: null, storeAppFiles: null };
   }
 
   const cspCheck = assertStrictCspHtml(scaffold.engineFiles['game/public/index.html']);
   const stageGlb = buildMinimalGlb({ name: checked.blueprint.name });
   const glbCheck = validateGlbBuffer(stageGlb);
-  const storeAppFiles = normalizeStoreAppFiles(checked.blueprint, scaffold.storeAppFiles ?? scaffold.storeProFiles);
-  const blueprintYamlKey = `blueprints/${checked.blueprint.id}.yaml`;
-  const normalizedEngineFiles = { ...scaffold.engineFiles };
-  if (typeof normalizedEngineFiles[blueprintYamlKey] === 'string') {
-    normalizedEngineFiles[blueprintYamlKey] = normalizedEngineFiles[blueprintYamlKey].replace(/^  store_pro: /m, '  store_app: ');
-  }
-  const blueprintYaml = generateBlueprintYaml(checked.blueprint).replace(/^  store_pro: /m, '  store_app: ');
+  const storeAppFiles = scaffold.storeAppFiles;
+  const blueprintYaml = generateBlueprintYaml(checked.blueprint);
 
   return {
     ok: cspCheck.ok && glbCheck.ok,
@@ -300,11 +294,10 @@ export function forgeCharacterApp(input) {
     blueprint: checked.blueprint,
     blueprintYaml,
     engineFiles: {
-      ...normalizedEngineFiles,
+      ...scaffold.engineFiles,
       'game/public/assets/character.glb': stageGlb,
     },
     storeAppFiles,
-    storeProFiles: storeAppFiles,
     metrics: {
       engineFileCount: Object.keys(scaffold.engineFiles).length + 1,
       storeFileCount: Object.keys(storeAppFiles || {}).length,
@@ -357,7 +350,7 @@ export function writeForgedWorkspace(forged, opts = {}) {
   }
   const outRoot = resolve(opts.outDir || join(process.cwd(), 'dist', forged.blueprint.id));
   const engineDir = join(outRoot, forged.blueprint.id);
-  const storeFiles = forged.storeAppFiles ?? forged.storeProFiles;
+  const storeFiles = forged.storeAppFiles;
   const writeStore = opts.withStore !== false && Boolean(storeFiles) && Object.keys(storeFiles).length > 0;
   const storeDir = writeStore ? join(outRoot, `${forged.blueprint.id}-app`) : null;
   assertSafeWorkspaceTargets(engineDir, storeDir, `${forged.blueprint.id}-app`);

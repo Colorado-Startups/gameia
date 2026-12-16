@@ -6,9 +6,10 @@ flowchart LR
     A["5 Starter Archetypes"]
     B["blueprints/<id>.yaml"]
   end
-  subgraph Core["2. @colorado-startups/character-kit v1.2.0"]
+  subgraph Core["2. @colorado-startups/character-kit v1.3.0"]
     G["/game · Boss Audits · XP · GLB/CSP"]
     S["/scaffold · Templates · Validator"]
+    R["/registry · OSS Stack · 14 AI Clients"]
     W["/worker · Dual-Spec /mcp"]
     P["/pack · 14 AI Client Bundles"]
   end
