@@ -1,0 +1,165 @@
+:root {
+  color-scheme: light;
+  --navy: #001970;
+  --cobalt: #005de0;
+  --amber: #d97706;
+  --emerald: #059669;
+  --paper: #f8fafc;
+  --card: #ffffff;
+  --ink: #0f172a;
+  --muted: #475569;
+  --border: #cbd5e1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 3rem;
+}
+
+.hero {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  border-bottom: 3px solid var(--navy);
+  padding-bottom: 1.25rem;
+}
+
+.avatar {
+  border-radius: 16px;
+  border: 2px solid var(--cobalt);
+  flex-shrink: 0;
+  background: var(--navy);
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cobalt);
+}
+
+.hero h1 {
+  margin: 0 0 0.3rem;
+  font-size: 1.7rem;
+  color: var(--navy);
+}
+
+.tagline {
+  margin: 0 0 0.25rem;
+  font-weight: 500;
+}
+
+.disclosure,
+.muted {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 1.15rem 0;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: #ffffff;
+}
+
+.pill {
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: var(--navy);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+}
+
+.panel h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.05rem;
+  color: var(--navy);
+}
+
+#stageCanvas {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #0b1437;
+  display: block;
+  margin-bottom: 0.55rem;
+}
+
+.chip-list,
+.step-list {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.step-list li,
+.chip-list li {
+  margin-bottom: 0.4rem;
+  font-size: 0.92rem;
+}
+
+.badge-oss {
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+.badge-off {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}
