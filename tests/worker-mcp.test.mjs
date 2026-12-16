@@ -101,7 +101,8 @@ test('Gameia Worker passes MCP conformance, server card routes, 5-step skeleton,
     }),
   );
   const forgeJson = await forgeRes.json();
-  assert.ok(forgeJson.result.content[0].text.includes('Colorado-Startups/solforge-app'));
+  assert.equal(forgeJson.result.structuredContent.storeCompanionRepo, 'example-org/solforge-app');
+  assert.ok(forgeJson.result.content[0].text.includes('example-org/solforge-app'));
 
   // Worker static ASSETS fallback routes non-MCP requests when ASSETS binding is present
   let fetchedUrl = '';
