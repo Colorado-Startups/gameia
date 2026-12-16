@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Dual-spec Cloudflare Worker serving Mother Gaia 3D Forge UI assets + /mcp + SEP-2127 server card.
 
-import { createMcpWorkerHandler } from '@colorado-startups/character-kit/worker';
+import {
+  buildServerCard,
+  createMcpWorkerHandler,
+  createServerCardHandler,
+} from '@colorado-startups/character-kit/worker';
 import {
   createBossAuditEngine,
   createGameMcpTools,
@@ -65,8 +69,20 @@ export function createGameiaState() {
   };
 }
 
+export function createGameiaServerCardHandler(remoteUrl = 'https://gameia-demo.workers.dev/mcp') {
+  const card = buildServerCard({
+    name: 'io.github.Colorado-Startups/gameia',
+    title: 'Gameia (ga-MAY-uh) Character App Factory',
+    description: 'Mother Gaia Character App Factory with 5 archetypes, 9 non-PRC OSS pipelines, and /mcp Worker.',
+    version: '0.1.0',
+    remoteUrl,
+  });
+  return createServerCardHandler({ default: card }, { basePath: '/mcp' });
+}
+
 export function createWorkerHandler(opts = {}) {
   const state = createGameiaState();
+  const cardHandler = opts.serverCardHandler ?? createGameiaServerCardHandler(opts.remoteUrl);
 
   const gameTools = createGameMcpTools({
     getState: () => state.snapshot(),
@@ -77,7 +93,12 @@ export function createWorkerHandler(opts = {}) {
       targetId: args.targetId ?? null,
     }),
     performAction: (args, ctx) => {
-      if (ctx?.auth?.via === 'none') {
+      if (
+        !ctx?.auth?.ok ||
+        !ctx?.auth?.via ||
+        ctx.auth.via === 'none' ||
+        ctx.auth.via === 'public_discovery'
+      ) {
         return {
           isError: true,
           content: [
@@ -213,7 +234,7 @@ export function createWorkerHandler(opts = {}) {
     },
   ];
 
-  return createMcpWorkerHandler({
+  const mcpHandler = createMcpWorkerHandler({
     server: {
       name: 'Colorado-Startups/gameia',
       version: '0.1.0',
@@ -221,6 +242,18 @@ export function createWorkerHandler(opts = {}) {
     tools: [...gameTools, ...forgeTools],
     auth: opts.auth ?? { mode: 'none' },
   });
+
+  return async function workerHandler(request, runtimeCtx = {}) {
+    const url = new URL(request.url);
+    if (url.pathname === '/mcp/server-card' || url.pathname === '/.well-known/mcp/server-card.json') {
+      const cardReq = url.pathname === '/.well-known/mcp/server-card.json'
+        ? new Request(`${url.origin}/mcp/server-card`, request)
+        : request;
+      const cardResp = await cardHandler(cardReq, runtimeCtx);
+      if (cardResp) return cardResp;
+    }
+    return mcpHandler(request, runtimeCtx);
+  };
 }
 
 const defaultHandler = createWorkerHandler();
@@ -228,7 +261,7 @@ const defaultHandler = createWorkerHandler();
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === '/mcp' || url.pathname.startsWith('/.well-known/')) {
+    if (url.pathname === '/mcp' || url.pathname === '/mcp/server-card' || url.pathname.startsWith('/.well-known/')) {
       return defaultHandler(request, { env, ctx });
     }
     if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
