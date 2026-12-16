@@ -12,7 +12,8 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
-    "forge": "node src/cli.mjs"
+    "forge": "node src/cli.mjs",
+    "pack": "node scripts/package-packs.mjs"
   },
   "dependencies": {
     "@colorado-startups/character-kit": "^1.2.0"
