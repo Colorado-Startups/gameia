@@ -56,11 +56,22 @@ node src/cli.mjs forge --id solforge --name "Solforge" --archetype workflow --dr
 npm test
 ```
 
-## Navigation
+## Navigation & Session Handoff
 
-| Resource | Purpose |
+| Resource | Status | Purpose |
+|---|---|---|
+| [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Live | Mother Gaia 3D Forge UI + `/mcp` Worker (`8` tools, `0` crons) |
+| [GitHub Visual Wiki](https://github.com/Colorado-Startups/gameia/wiki) | Synced | Live visual wiki synced from [`docs/wiki/`](docs/wiki/Home.md) |
+| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) | Synced | Completed (`#4` to `#7`) & Next-Session Queue (`#8` to `#12`) |
+| [Issues](https://github.com/Colorado-Startups/gameia/issues) | Tracked | Open v0.1.0 / v2 roadmap issues, bugs, and CI tasks |
+| [Blueprint](blueprints/gameia.yaml) | Verified | Declarative Mother Gaia factory config |
+
+### Next Session Pickup Queue ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45))
+
+| Issue | Priority Scope |
 |---|---|
-| [Visual Wiki Home](docs/wiki/Home.md) | Live roadmap, architecture diagrams, pipeline matrix |
-| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) | Feature cards (`2.1` to `2.4`) |
-| [Issues](https://github.com/Colorado-Startups/gameia/issues) | Bugs, CI checks, and fixes |
-| [Blueprint](blueprints/gameia.yaml) | Declarative Mother Gaia factory config |
+| [`#8`](https://github.com/Colorado-Startups/gameia/issues/8) | Cut `v0.1.0` public release & verify free Linux packages (`AppImage` & `.deb`) |
+| [`#9`](https://github.com/Colorado-Startups/gameia/issues/9) | Live creative bridges (`blender-3d`, `comfyui-flux-schnell`, `godot-mcp`) |
+| [`#10`](https://github.com/Colorado-Startups/gameia/issues/10) | Interactive onboarding wizard (AI Desktop, GitHub repo, Cloudflare Worker) |
+| [`#11`](https://github.com/Colorado-Startups/gameia/issues/11) | Interactive 3D stage upgrade (PBR lighting, archetype switcher, GLB inspector) |
+| [`#12`](https://github.com/Colorado-Startups/gameia/issues/12) | Optional BYO paid adapter execution (`meshy3d`, `riveEditor`, `elevenLabs`, `suno`) |

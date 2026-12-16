@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // 100% non-PRC, commercially permissive OSS / open-weight pipeline adapters ($0 default).
+// v1 provides deterministic command planning; next-session live local execution bridges are tracked in issue #9.
 
 const ADAPTER_REGISTRY = Object.freeze({
   'blender-3d': {

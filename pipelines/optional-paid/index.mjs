@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Disabled-by-default BYO optional paid creative SaaS adapters.
 // Gameia core and every scaffolded character app operate at $0 without enabling any adapter below.
+// v1 enforces a fail-closed planning contract; next-session opt-in BYO runtime execution is tracked in issue #12.
 
 const PAID_ADAPTER_DEFS = Object.freeze({
   meshy3d: {

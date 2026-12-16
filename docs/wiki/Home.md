@@ -21,10 +21,12 @@ flowchart TB
   class PRO amber;
 ```
 
-## Wiki Index
+## Wiki Index & Live Surfaces
 
-| Page | Visual Focus |
+| Resource / Page | Visual Focus |
 |---|---|
 | [[Architecture]] | Dual-repo factory topology, `character-kit v1.2.0` seams, security boundaries |
 | [[Pipelines]] | Non-PRC open-weight stack matrix, license audit, excluded models list |
-| [[Roadmap]] | Wave milestones synced with [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) |
+| [[Roadmap]] | Shipped v1 issues (`#4` to `#7`) & next-session queue (`#8` to `#12`) |
+| [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Deployed Cloudflare Free Tier studio + `/mcp` endpoint |
+| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) · [Issues](https://github.com/Colorado-Startups/gameia/issues) | Live GitHub task tracking (`Done` & `Todo` cards) |
