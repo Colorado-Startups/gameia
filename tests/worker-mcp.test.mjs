@@ -87,6 +87,22 @@ test('Gameia Worker passes MCP conformance, server card routes, 5-step skeleton,
   const dryJson = await dryRes.json();
   assert.notEqual(dryJson.result.isError, true);
 
+  // gameia_forge_app emits -app companion repo name
+  const forgeRes = await handler(
+    new Request('https://example.workers.dev/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'gameia_forge_app', arguments: { id: 'solforge', name: 'Solforge', archetype: 'workflow' } },
+      }),
+    }),
+  );
+  const forgeJson = await forgeRes.json();
+  assert.ok(forgeJson.result.content[0].text.includes('Colorado-Startups/solforge-app'));
+
   // Worker static ASSETS fallback routes non-MCP requests when ASSETS binding is present
   let fetchedUrl = '';
   const assetResp = await workerEntry.fetch(

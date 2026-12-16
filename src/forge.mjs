@@ -165,6 +165,9 @@ function mapBlueprintKeys(node) {
     const mapped = SNAKE_KEY_MAP[key] || key;
     out[mapped] = mapBlueprintKeys(val);
   }
+  if (out.storeApp !== undefined && out.storePro === undefined) {
+    out.storePro = out.storeApp;
+  }
   return out;
 }
 
