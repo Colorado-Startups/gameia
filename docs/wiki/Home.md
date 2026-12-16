@@ -2,7 +2,7 @@
 
 <img src="https://coloradostartups.org/art/avatars/gameia.png" alt="Gameia (ga-MAY-uh) Portrait" width="120">
 
-> Mother Gaia creates complete Colorado Startups character apps with zero paid SaaS dependencies, `0` Worker crons, and deterministic `character-kit v1.2.0` conformance.
+> Mother Gaia creates complete Colorado Startups character apps with zero paid SaaS dependencies, `0` Worker crons, and deterministic `character-kit v1.3.0` conformance.
 
 ```mermaid
 flowchart TB
@@ -25,7 +25,7 @@ flowchart TB
 
 | Resource / Page | Visual Focus |
 |---|---|
-| [[Architecture]] | Dual-repo factory topology, `character-kit v1.2.0` seams, security boundaries |
+| [[Architecture]] | Dual-repo factory topology, `character-kit v1.3.0` seams, security boundaries |
 | [[Pipelines]] | Non-PRC open-weight stack matrix, license audit, excluded models list |
 | [[Roadmap]] | Shipped v1 issues (`#4` to `#7`) & next-session queue (`#8` to `#12`) |
 | [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Deployed Cloudflare Free Tier studio + `/mcp` endpoint |
