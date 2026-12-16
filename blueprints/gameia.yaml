@@ -10,7 +10,7 @@ disclosure: "Gameia is an open-source AI agent character app studio. Verify gene
 bundle_id_prefix: "org.coloradostartups"
 distribution:
   linux_free: true
-  store_pro: true
+  store_app: true
   store_price_usd: 99
 asset_pipelines:
   oss_first: true

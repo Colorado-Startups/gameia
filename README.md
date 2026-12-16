@@ -12,7 +12,7 @@ flowchart LR
   S3 --> S4["4 Pairing Check"]
   S4 --> S5["5 Play & Forge"]
   S5 --> E["Public Apache-2.0 Engine + Free Linux App"]
-  S5 --> P["Optional Private $99 Store Wrapper (-pro)"]
+  S5 --> P["Optional Private $99 Store Wrapper (-app)"]
   classDef cobalt fill:#2563EB,color:#fff,stroke:#1e40af;
   classDef emerald fill:#059669,color:#fff,stroke:#047857;
   classDef amber fill:#D97706,color:#fff,stroke:#B45309;
@@ -32,7 +32,7 @@ flowchart LR
 | Optional Paid BYO Adapters | `4` | Disabled (`false`) by default (`meshy3d`, `riveEditor`, `elevenLabs`, `suno`) |
 | Worker Crons | `0` | Stays inside Cloudflare Free Tier limits |
 | Linux Price | `$0` | Free OSS AppImage & `.deb` (`Apache-2.0`) |
-| Store Companion Price | `$99` | Private `gameia-pro` wrapper (Mac & Windows) |
+| Store Companion Price | `$99` | Private `gameia-app` wrapper (Mac & Windows) |
 
 ## Non-PRC Open-Weight Stack vs Optional Paid Add-ons
 

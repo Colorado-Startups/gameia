@@ -21,7 +21,7 @@ flowchart LR
 | [`#5`](https://github.com/Colorado-Startups/gameia/issues/5) | `2.2` 3D Forge UI & Pipelines | `gameia.glb` (`8` tris), `9` non-PRC OSS + `4` disabled BYO adapters (`117577d`, PR `#2`) |
 | [`#6`](https://github.com/Colorado-Startups/gameia/issues/6) | `2.3` Worker, Packs & Linux | `0`-cron `/mcp` Worker, `14` AI packs, Linux shell, [Live Demo](https://gameia-demo.coloradostartups.workers.dev/) (`28534e14`, PR `#3`) |
 | [`#7`](https://github.com/Colorado-Startups/gameia/issues/7) | `2.4` Wiki & Ecosystem | `Brand` PR `#290`, `Website` PR `#336`, synced Wiki (`49828549373`) |
-| `3.x` & `4.x` | Store Companion & Dogfood | `gameia-pro` Board `#46` (`#2` to `#4` `Done`) & `gameia-local` Board `#47` (`#2` to `#3` `Done`) |
+| `3.x` & `4.x` | Store Companion & Dogfood | `gameia-app` Board `#46` (`#2` to `#4` `Done`) & `gameia-local` Board `#47` (`#2` to `#3` `Done`) |
 
 ## Next Session Queue (Open Issues)
 
@@ -32,5 +32,5 @@ flowchart LR
 | `gameia` ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45)) | [`#10`](https://github.com/Colorado-Startups/gameia/issues/10) | Build guided AI Desktop -> GitHub -> Cloudflare Worker onboarding wizard |
 | `gameia` ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45)) | [`#11`](https://github.com/Colorado-Startups/gameia/issues/11) | Upgrade `game/public/` 3D stage with PBR lighting, archetype preview, and GLB inspector |
 | `gameia` ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45)) | [`#12`](https://github.com/Colorado-Startups/gameia/issues/12) | Wire opt-in BYO paid runtime execution behind credential checks |
-| `gameia-pro` ([Board #46](https://github.com/orgs/Colorado-Startups/projects/46)) | `#5`, `#6`, `#7` | Verify unsigned Mac/Windows CI artifacts; Apple/MS portals (`#6`) paused (`Q6`); Windows ARM64 |
+| `gameia-app` ([Board #46](https://github.com/orgs/Colorado-Startups/projects/46)) | `#5`, `#6`, `#7` | Verify unsigned Mac/Windows CI artifacts; Apple/MS portals (`#6`) paused (`Q6`); Windows ARM64 |
 | `gameia-local` ([Board #47](https://github.com/orgs/Colorado-Startups/projects/47)) | `#4`, `#5` | Automate full install-to-deploy customer test & `5`-archetype conformance matrix |

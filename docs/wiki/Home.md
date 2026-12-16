@@ -8,7 +8,7 @@
 flowchart TB
   BP["blueprints/<id>.yaml"] --> VAL["validateBlueprint() · Non-PRC Guard"]
   VAL --> ENG["Public Engine Repo (Apache-2.0 · Linux $0)"]
-  VAL --> PRO["Optional Private Store Wrapper (-pro · $99)"]
+  VAL --> PRO["Optional Private Store Wrapper (-app · $99)"]
   ENG --> W["Cloudflare /mcp Worker (0 crons)"]
   ENG --> G["Mother Gaia 3D Stage (Strict CSP · <=25k tris)"]
   ENG --> C["14 AI Client Packs (packages/pack)"]

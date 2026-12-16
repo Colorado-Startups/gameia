@@ -28,6 +28,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
     'Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying.',
   distribution: {
     linuxFree: true,
+    storeApp: true,
     storePro: true,
     storePriceUsd: 99,
   },
@@ -143,6 +144,7 @@ const SNAKE_KEY_MAP = {
   kit_version: 'kitVersion',
   bundle_id_prefix: 'bundleIdPrefix',
   linux_free: 'linuxFree',
+  store_app: 'storeApp',
   store_pro: 'storePro',
   store_price_usd: 'storePriceUsd',
   asset_pipelines: 'assetPipelines',
@@ -227,33 +229,55 @@ export function loadBlueprintFile(filePath) {
   return parseBlueprintText(text, filePath);
 }
 
+function normalizeStoreAppFiles(bp, rawFiles) {
+  if (!rawFiles || typeof rawFiles !== 'object') return rawFiles;
+  const snake = bp.id.replace(/-/g, '_');
+  const legacyId = `${bp.id}-pro`;
+  const canonicalId = `${bp.id}-app`;
+  const legacyLib = `${snake}_pro_lib`;
+  const canonicalLib = `${snake}_app_lib`;
+  const out = {};
+  for (const [relPath, content] of Object.entries(rawFiles)) {
+    out[relPath] = typeof content === 'string'
+      ? content.replaceAll(legacyId, canonicalId).replaceAll(legacyLib, canonicalLib)
+      : content;
+  }
+  return out;
+}
+
 export function forgeCharacterApp(input) {
-  const checked = validateBlueprint(input);
+  const normalizedInput = input && typeof input === 'object' && input.distribution && input.distribution.storeApp !== undefined && input.distribution.storePro === undefined
+    ? { ...input, distribution: { ...input.distribution, storePro: input.distribution.storeApp } }
+    : input;
+  const checked = validateBlueprint(normalizedInput);
   if (!checked.ok) {
-    return { ok: false, errors: checked.errors, blueprint: null, engineFiles: null, storeProFiles: null };
+    return { ok: false, errors: checked.errors, blueprint: null, engineFiles: null, storeAppFiles: null, storeProFiles: null };
   }
   const scaffold = scaffoldCharacterApp(checked.blueprint);
   if (!scaffold.ok) {
-    return { ok: false, errors: scaffold.errors ?? ['Scaffold generation failed'], blueprint: checked.blueprint, engineFiles: null, storeProFiles: null };
+    return { ok: false, errors: scaffold.errors ?? ['Scaffold generation failed'], blueprint: checked.blueprint, engineFiles: null, storeAppFiles: null, storeProFiles: null };
   }
 
   const cspCheck = assertStrictCspHtml(scaffold.engineFiles['game/public/index.html']);
   const stageGlb = buildMinimalGlb({ name: checked.blueprint.name });
   const glbCheck = validateGlbBuffer(stageGlb);
+  const storeAppFiles = normalizeStoreAppFiles(checked.blueprint, scaffold.storeAppFiles ?? scaffold.storeProFiles);
+  const blueprintYaml = generateBlueprintYaml(checked.blueprint).replace('  store_pro: ', '  store_app: ');
 
   return {
     ok: cspCheck.ok && glbCheck.ok,
     errors: [...cspCheck.errors, ...glbCheck.errors],
     blueprint: checked.blueprint,
-    blueprintYaml: generateBlueprintYaml(checked.blueprint),
+    blueprintYaml,
     engineFiles: {
       ...scaffold.engineFiles,
       'game/public/assets/character.glb': stageGlb,
     },
-    storeProFiles: scaffold.storeProFiles,
+    storeAppFiles,
+    storeProFiles: storeAppFiles,
     metrics: {
       engineFileCount: Object.keys(scaffold.engineFiles).length + 1,
-      storeFileCount: Object.keys(scaffold.storeProFiles).length,
+      storeFileCount: Object.keys(storeAppFiles || {}).length,
       stageGlbBytes: stageGlb.length,
       ossPipelineCount: checked.blueprint.assetPipelines.models.length,
     },
@@ -289,9 +313,10 @@ export function writeForgedWorkspace(forged, opts = {}) {
   const engineWritten = writeFileMap(engineDir, forged.engineFiles);
   let storeWritten = 0;
   let storeDir = null;
-  if (opts.withStore !== false && forged.storeProFiles) {
-    storeDir = join(outRoot, `${forged.blueprint.id}-pro`);
-    storeWritten = writeFileMap(storeDir, forged.storeProFiles);
+  const storeFiles = forged.storeAppFiles ?? forged.storeProFiles;
+  if (opts.withStore !== false && storeFiles) {
+    storeDir = join(outRoot, `${forged.blueprint.id}-app`);
+    storeWritten = writeFileMap(storeDir, storeFiles);
   }
   return { outRoot, engineDir, storeDir, engineWritten, storeWritten };
 }
