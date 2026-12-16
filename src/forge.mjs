@@ -262,6 +262,11 @@ export function forgeCharacterApp(input) {
   const stageGlb = buildMinimalGlb({ name: checked.blueprint.name });
   const glbCheck = validateGlbBuffer(stageGlb);
   const storeAppFiles = normalizeStoreAppFiles(checked.blueprint, scaffold.storeAppFiles ?? scaffold.storeProFiles);
+  const blueprintYamlKey = `blueprints/${checked.blueprint.id}.yaml`;
+  const normalizedEngineFiles = { ...scaffold.engineFiles };
+  if (typeof normalizedEngineFiles[blueprintYamlKey] === 'string') {
+    normalizedEngineFiles[blueprintYamlKey] = normalizedEngineFiles[blueprintYamlKey].replace('  store_pro: ', '  store_app: ');
+  }
   const blueprintYaml = generateBlueprintYaml(checked.blueprint).replace('  store_pro: ', '  store_app: ');
 
   return {
@@ -270,7 +275,7 @@ export function forgeCharacterApp(input) {
     blueprint: checked.blueprint,
     blueprintYaml,
     engineFiles: {
-      ...scaffold.engineFiles,
+      ...normalizedEngineFiles,
       'game/public/assets/character.glb': stageGlb,
     },
     storeAppFiles,
