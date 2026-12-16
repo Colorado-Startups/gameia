@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.2.0.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   generateBlueprintYaml,
@@ -28,6 +28,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
     'Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying.',
   distribution: {
     linuxFree: true,
+    storeApp: true,
     storePro: true,
     storePriceUsd: 99,
   },
@@ -143,6 +144,7 @@ const SNAKE_KEY_MAP = {
   kit_version: 'kitVersion',
   bundle_id_prefix: 'bundleIdPrefix',
   linux_free: 'linuxFree',
+  store_app: 'storeApp',
   store_pro: 'storePro',
   store_price_usd: 'storePriceUsd',
   asset_pipelines: 'assetPipelines',
@@ -155,6 +157,13 @@ const SNAKE_KEY_MAP = {
   ai_clients: 'aiClients',
 };
 
+function syncStoreProFlag(dist) {
+  if (!dist || typeof dist !== 'object') return dist;
+  return dist.storeApp !== undefined && dist.storePro === undefined
+    ? { ...dist, storePro: dist.storeApp }
+    : dist;
+}
+
 function mapBlueprintKeys(node) {
   if (Array.isArray(node)) return node.map(mapBlueprintKeys);
   if (!node || typeof node !== 'object') return node;
@@ -163,7 +172,7 @@ function mapBlueprintKeys(node) {
     const mapped = SNAKE_KEY_MAP[key] || key;
     out[mapped] = mapBlueprintKeys(val);
   }
-  return out;
+  return syncStoreProFlag(out);
 }
 
 /**
@@ -227,33 +236,78 @@ export function loadBlueprintFile(filePath) {
   return parseBlueprintText(text, filePath);
 }
 
+function normalizeStoreAppFiles(bp, rawFiles) {
+  if (!rawFiles || typeof rawFiles !== 'object') return rawFiles;
+  const snake = bp.id.replace(/-/g, '_');
+  const legacyId = `${bp.id}-pro`;
+  const canonicalId = `${bp.id}-app`;
+  const legacyLib = `${snake}_pro_lib`;
+  const canonicalLib = `${snake}_app_lib`;
+  const out = { ...rawFiles };
+
+  if (typeof out['package.json'] === 'string') {
+    const pkg = JSON.parse(out['package.json']);
+    if (pkg.name === legacyId) pkg.name = canonicalId;
+    out['package.json'] = `${JSON.stringify(pkg, null, 2)}\n`;
+  }
+  if (typeof out['app/src-tauri/Cargo.toml'] === 'string') {
+    out['app/src-tauri/Cargo.toml'] = out['app/src-tauri/Cargo.toml']
+      .replace(`name = "${legacyId}"`, `name = "${canonicalId}"`)
+      .replace(`name = "${legacyLib}"`, `name = "${canonicalLib}"`);
+  }
+  if (typeof out['app/src-tauri/src/main.rs'] === 'string') {
+    out['app/src-tauri/src/main.rs'] = out['app/src-tauri/src/main.rs']
+      .replace(`${legacyLib}::run()`, `${canonicalLib}::run()`);
+  }
+  if (typeof out['app/src-tauri/windows/AppxManifest.xml'] === 'string') {
+    out['app/src-tauri/windows/AppxManifest.xml'] = out['app/src-tauri/windows/AppxManifest.xml']
+      .replace(`Executable="${legacyId}.exe"`, `Executable="${canonicalId}.exe"`);
+  }
+  if (typeof out['app/test/store.test.mjs'] === 'string') {
+    out['app/test/store.test.mjs'] = out['app/test/store.test.mjs']
+      .replaceAll(`test('${legacyId} `, `test('${canonicalId} `);
+  }
+  return out;
+}
+
 export function forgeCharacterApp(input) {
-  const checked = validateBlueprint(input);
+  const normalizedInput = input && typeof input === 'object' && input.distribution
+    ? { ...input, distribution: syncStoreProFlag(input.distribution) }
+    : input;
+  const checked = validateBlueprint(normalizedInput);
   if (!checked.ok) {
-    return { ok: false, errors: checked.errors, blueprint: null, engineFiles: null, storeProFiles: null };
+    return { ok: false, errors: checked.errors, blueprint: null, engineFiles: null, storeAppFiles: null, storeProFiles: null };
   }
   const scaffold = scaffoldCharacterApp(checked.blueprint);
   if (!scaffold.ok) {
-    return { ok: false, errors: scaffold.errors ?? ['Scaffold generation failed'], blueprint: checked.blueprint, engineFiles: null, storeProFiles: null };
+    return { ok: false, errors: scaffold.errors ?? ['Scaffold generation failed'], blueprint: checked.blueprint, engineFiles: null, storeAppFiles: null, storeProFiles: null };
   }
 
   const cspCheck = assertStrictCspHtml(scaffold.engineFiles['game/public/index.html']);
   const stageGlb = buildMinimalGlb({ name: checked.blueprint.name });
   const glbCheck = validateGlbBuffer(stageGlb);
+  const storeAppFiles = normalizeStoreAppFiles(checked.blueprint, scaffold.storeAppFiles ?? scaffold.storeProFiles);
+  const blueprintYamlKey = `blueprints/${checked.blueprint.id}.yaml`;
+  const normalizedEngineFiles = { ...scaffold.engineFiles };
+  if (typeof normalizedEngineFiles[blueprintYamlKey] === 'string') {
+    normalizedEngineFiles[blueprintYamlKey] = normalizedEngineFiles[blueprintYamlKey].replace(/^  store_pro: /m, '  store_app: ');
+  }
+  const blueprintYaml = generateBlueprintYaml(checked.blueprint).replace(/^  store_pro: /m, '  store_app: ');
 
   return {
     ok: cspCheck.ok && glbCheck.ok,
     errors: [...cspCheck.errors, ...glbCheck.errors],
     blueprint: checked.blueprint,
-    blueprintYaml: generateBlueprintYaml(checked.blueprint),
+    blueprintYaml,
     engineFiles: {
-      ...scaffold.engineFiles,
+      ...normalizedEngineFiles,
       'game/public/assets/character.glb': stageGlb,
     },
-    storeProFiles: scaffold.storeProFiles,
+    storeAppFiles,
+    storeProFiles: storeAppFiles,
     metrics: {
       engineFileCount: Object.keys(scaffold.engineFiles).length + 1,
-      storeFileCount: Object.keys(scaffold.storeProFiles).length,
+      storeFileCount: Object.keys(storeAppFiles || {}).length,
       stageGlbBytes: stageGlb.length,
       ossPipelineCount: checked.blueprint.assetPipelines.models.length,
     },
@@ -280,18 +334,35 @@ export function writeFileMap(baseDir, fileMap) {
   return count;
 }
 
+function assertSafeWorkspaceTargets(engineDir, storeDir, storePackageName) {
+  if (existsSync(join(engineDir, 'product.lock'))) {
+    throw new Error(`Refusing workspace collision: ${engineDir} already holds a Store companion (product.lock)`);
+  }
+  if (!storeDir) return;
+  if (existsSync(join(storeDir, 'blueprints'))) {
+    throw new Error(`Refusing workspace collision: ${storeDir} already holds an engine workspace (blueprints/)`);
+  }
+  const storePkgPath = join(storeDir, 'package.json');
+  if (existsSync(storePkgPath)) {
+    const existing = JSON.parse(readFileSync(storePkgPath, 'utf8'));
+    if (existing?.name && existing.name !== storePackageName) {
+      throw new Error(`Refusing workspace collision: ${storeDir} belongs to package "${existing.name}"`);
+    }
+  }
+}
+
 export function writeForgedWorkspace(forged, opts = {}) {
   if (!forged?.ok || !forged.engineFiles) {
     throw new Error('Cannot write failed forge output');
   }
   const outRoot = resolve(opts.outDir || join(process.cwd(), 'dist', forged.blueprint.id));
   const engineDir = join(outRoot, forged.blueprint.id);
+  const storeFiles = forged.storeAppFiles ?? forged.storeProFiles;
+  const writeStore = opts.withStore !== false && Boolean(storeFiles) && Object.keys(storeFiles).length > 0;
+  const storeDir = writeStore ? join(outRoot, `${forged.blueprint.id}-app`) : null;
+  assertSafeWorkspaceTargets(engineDir, storeDir, `${forged.blueprint.id}-app`);
+
   const engineWritten = writeFileMap(engineDir, forged.engineFiles);
-  let storeWritten = 0;
-  let storeDir = null;
-  if (opts.withStore !== false && forged.storeProFiles) {
-    storeDir = join(outRoot, `${forged.blueprint.id}-pro`);
-    storeWritten = writeFileMap(storeDir, forged.storeProFiles);
-  }
+  const storeWritten = writeStore ? writeFileMap(storeDir, storeFiles) : 0;
   return { outRoot, engineDir, storeDir, engineWritten, storeWritten };
 }

@@ -26,7 +26,9 @@ test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC
   assert.equal(res.blueprint.distribution.storePriceUsd, 99);
   assert.equal(res.blueprint.assetPipelines.ossFirst, true);
   assert.ok(res.engineFiles['game/public/assets/character.glb']);
-  assert.ok(res.storeProFiles['app/src-tauri/tauri.conf.json']);
+  assert.ok(res.engineFiles['blueprints/gameia.yaml'].includes('store_app: true'));
+  assert.ok(res.storeAppFiles['app/src-tauri/tauri.conf.json']);
+  assert.ok(res.storeAppFiles['package.json'].includes('"gameia-app"'));
   assert.equal(OSS_PIPELINE_MATRIX.length, 9);
   assert.ok(OPTIONAL_PAID_ADAPTERS.every((a) => a.defaultEnabled === false));
 });
@@ -82,13 +84,13 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
   assert.equal(dryRes.id, 'solforge');
   assert.equal(dryRes.written, null);
 
-  // writeForgedWorkspace writes engine + -pro files cleanly and rejects path escape
+  // writeForgedWorkspace writes engine + -app files cleanly and rejects path escape
   const tmp = mkdtempSync(join(tmpdir(), 'gameia-cli-test-'));
   try {
     const exit = runCli(['forge', '--engine-only', '--id', 'solforge', '--name', 'Solforge', '--out', tmp], io);
     assert.equal(exit, 0);
     assert.equal(existsSync(join(tmp, 'solforge', 'package.json')), true);
-    assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), false);
+    assert.equal(existsSync(join(tmp, 'solforge-app', 'product.lock')), false);
 
     const forged = forgeCharacterApp({
       id: 'solforge',
@@ -100,13 +102,37 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
     const dual = writeForgedWorkspace(forged, { outDir: tmp, withStore: true });
     assert.ok(dual.engineWritten >= 14);
     assert.ok(dual.storeWritten >= 13);
-    assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), true);
+    assert.equal(existsSync(join(tmp, 'solforge-app', 'product.lock')), true);
+    assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), false);
     assert.throws(() => writeFileMap(tmp, { '../escape.txt': 'nope' }), /Refusing path escape/);
 
     // Generated blueprints/<id>.yaml (including flow objects & boss_audits) round-trips cleanly
     const yamlCheck = validateBlueprint(parseBlueprintText(forged.blueprintYaml, 'solforge.yaml'));
     assert.equal(yamlCheck.ok, true, yamlCheck.errors.join('; '));
     assert.equal(yamlCheck.blueprint.bossAudits.length, 5);
+
+    // normalizeStoreAppFiles preserves repoOwner substrings like acme-products
+    const ownerPreserved = forgeCharacterApp({
+      id: 'acme',
+      name: 'Acme',
+      repoOwner: 'acme-products',
+      tagline: 'Acme app.',
+      disclosure: 'Acme is an open-source AI agent app.',
+    });
+    const acmeLock = JSON.parse(ownerPreserved.storeAppFiles['product.lock']);
+    assert.equal(acmeLock.repo, 'acme-products/acme');
+    assert.ok(ownerPreserved.storeAppFiles['README.md'].includes('acme-products/acme'));
+
+    // writeForgedWorkspace refuses colliding <id>-app engine & store directories
+    const collisionEngine = forgeCharacterApp({
+      id: 'acme-app',
+      name: 'Acme App Engine',
+      tagline: 'Engine whose id ends with -app.',
+      disclosure: 'Acme App Engine is an open-source AI agent app.',
+      distribution: { storeApp: false },
+    });
+    writeForgedWorkspace(collisionEngine, { outDir: tmp, withStore: false });
+    assert.throws(() => writeForgedWorkspace(ownerPreserved, { outDir: tmp, withStore: true }), /Refusing workspace collision/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

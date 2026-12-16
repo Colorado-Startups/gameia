@@ -14,7 +14,7 @@ flowchart LR
   end
   subgraph Output["3. Forged Outputs"]
     O1["<app>/ · Public Engine + Free Linux"]
-    O2["<app>-pro/ · Private $99 Store Companion"]
+    O2["<app>-app/ · Private $99 Store Companion"]
   end
   A --> S
   B --> S

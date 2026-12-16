@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Zero-bundler Mother Gaia 3D Forge UI (strict CSP + GLB 2.0 loader + safe DOM APIs).
+// v1 ships Sample Mode + 8-triangle wireframe stage; onboarding wizard (#10) and PBR 3D stage (#11) follow next.
 
 const SETUP_STEPS = [
   '1 Connect AI Desktop (14 clients)',

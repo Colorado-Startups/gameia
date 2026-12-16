@@ -203,7 +203,7 @@ export function createWorkerHandler(opts = {}) {
           ok: true,
           preview: true,
           engineRepo: `${check.blueprint.repoOwner}/${check.blueprint.id}`,
-          storeCompanionRepo: `${check.blueprint.repoOwner}/${check.blueprint.id}-pro`,
+          storeCompanionRepo: `${check.blueprint.repoOwner}/${check.blueprint.id}-app`,
           linuxFree: true,
           storePriceUsd: 99,
           ossPipelines: OSS_SUMMARY,
