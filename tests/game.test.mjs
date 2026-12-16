@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { assertStrictCspHtml, validateGlbBuffer } from '@colorado-startups/character-kit/game';
+import { bootGameiaStage } from '../game/public/app.mjs';
+import { listOssAdapters, planOssPipelineRun } from '../pipelines/oss/index.mjs';
+import { listOptionalPaidAdapters, planOptionalPaidRun } from '../pipelines/optional-paid/index.mjs';
+
+test('Mother Gaia stage HTML passes strict CSP and app.mjs has zero bare imports', () => {
+  const html = readFileSync(new URL('../game/public/index.html', import.meta.url), 'utf8');
+  const csp = assertStrictCspHtml(html);
+  assert.equal(csp.ok, true, csp.errors.join('; '));
+  assert.equal(html.includes('gameia-512.png'), true);
+
+  const appJs = readFileSync(new URL('../game/public/app.mjs', import.meta.url), 'utf8');
+  assert.equal(appJs.includes('@colorado-startups/'), false);
+
+  const stage = bootGameiaStage(null);
+  assert.equal(stage.mode, 'sample');
+});
+
+test('game/public/assets/gameia.glb passes GLB magic and <=25,000 triangle budget', () => {
+  const glb = readFileSync(new URL('../game/public/assets/gameia.glb', import.meta.url));
+  const check = validateGlbBuffer(glb);
+  assert.equal(check.ok, true, check.errors.join('; '));
+});
+
+test('9 OSS adapters cost $0 and all 4 optional paid adapters stay disabled by default', () => {
+  const oss = listOssAdapters();
+  assert.equal(oss.length, 9);
+  for (const item of oss) {
+    assert.notEqual(item.origin, 'CN');
+    const plan = planOssPipelineRun(item.id, { slug: 'gameia' });
+    assert.equal(plan.ok, true);
+    assert.equal(plan.costUsd, 0);
+  }
+
+  const paid = listOptionalPaidAdapters();
+  assert.equal(paid.length, 4);
+  for (const adapter of paid) {
+    assert.equal(adapter.defaultEnabled, false);
+    const blocked = planOptionalPaidRun(adapter.id);
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.enabled, false);
+    const noKey = planOptionalPaidRun(adapter.id, { enabled: true });
+    assert.equal(noKey.ok, false);
+    const optIn = planOptionalPaidRun(adapter.id, { enabled: true, byoKeyPresent: true });
+    assert.equal(optIn.ok, true);
+    assert.equal(optIn.dryRun, true);
+  }
+});

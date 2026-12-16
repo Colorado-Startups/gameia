@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none';"
+  />
+  <title>Gameia (ga-MAY-uh) Mother Gaia Character App Factory</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <img class="avatar" src="./assets/gameia-512.png" alt="Gameia (ga-MAY-uh) portrait" width="84" height="84" />
+      <div class="hero-copy">
+        <p class="eyebrow">Colorado Startups · Character App Factory · ga-MAY-uh</p>
+        <h1>Gameia Character App Forge</h1>
+        <p class="tagline">Mother Gaia builds AI-connected 3D character apps on GitHub, Cloudflare Free Tier, Linux ($0), and Store companions ($99).</p>
+        <p class="disclosure">Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before shipping.</p>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="Stage Controls">
+      <button id="sampleToggle" class="btn btn-primary" type="button">Sample Mode: On ($0)</button>
+      <button id="motionToggle" class="btn" type="button">Pause motion</button>
+      <button id="muteToggle" class="btn" type="button">Mute audio</button>
+      <span id="xpPill" class="pill">Level 1 · 0 XP · 0/5 Boss Shields</span>
+    </section>
+
+    <section class="grid">
+      <article class="panel stage-panel" aria-label="Mother Gaia 3D Stage">
+        <h2>Mother Gaia 3D Forge Stage</h2>
+        <canvas id="stageCanvas" width="480" height="240" aria-label="Interactive Mother Gaia 3D Forge orbital stage"></canvas>
+        <p id="stageMeta" class="muted">Asset: gameia.glb (WebGL/Three.js · &lt;= 25,000 tris budget · Free Linux + Store ready)</p>
+      </article>
+
+      <article id="wizardPanel" class="panel" aria-label="5-Step Setup Wizard"></article>
+    </section>
+
+    <section class="grid">
+      <article id="archetypePanel" class="panel" aria-label="5 Starter Archetypes"></article>
+      <article id="bossPanel" class="panel" aria-label="Boss Audit Shields"></article>
+    </section>
+
+    <section class="grid">
+      <article id="ossPanel" class="panel" aria-label="Non-PRC Open-Weight Pipelines"></article>
+      <article id="paidPanel" class="panel" aria-label="Optional Paid BYO Add-ons"></article>
+    </section>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
