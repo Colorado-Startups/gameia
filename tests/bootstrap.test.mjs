@@ -110,6 +110,29 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
     const yamlCheck = validateBlueprint(parseBlueprintText(forged.blueprintYaml, 'solforge.yaml'));
     assert.equal(yamlCheck.ok, true, yamlCheck.errors.join('; '));
     assert.equal(yamlCheck.blueprint.bossAudits.length, 5);
+
+    // normalizeStoreAppFiles preserves repoOwner substrings like acme-products
+    const ownerPreserved = forgeCharacterApp({
+      id: 'acme',
+      name: 'Acme',
+      repoOwner: 'acme-products',
+      tagline: 'Acme app.',
+      disclosure: 'Acme is an open-source AI agent app.',
+    });
+    const acmeLock = JSON.parse(ownerPreserved.storeAppFiles['product.lock']);
+    assert.equal(acmeLock.repo, 'acme-products/acme');
+    assert.ok(ownerPreserved.storeAppFiles['README.md'].includes('acme-products/acme'));
+
+    // writeForgedWorkspace refuses colliding <id>-app engine & store directories
+    const collisionEngine = forgeCharacterApp({
+      id: 'acme-app',
+      name: 'Acme App Engine',
+      tagline: 'Engine whose id ends with -app.',
+      disclosure: 'Acme App Engine is an open-source AI agent app.',
+      distribution: { storeApp: false },
+    });
+    writeForgedWorkspace(collisionEngine, { outDir: tmp, withStore: false });
+    assert.throws(() => writeForgedWorkspace(ownerPreserved, { outDir: tmp, withStore: true }), /Refusing workspace collision/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

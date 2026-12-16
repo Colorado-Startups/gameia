@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.2.0.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   generateBlueprintYaml,
@@ -157,6 +157,13 @@ const SNAKE_KEY_MAP = {
   ai_clients: 'aiClients',
 };
 
+function syncStoreProFlag(dist) {
+  if (!dist || typeof dist !== 'object') return dist;
+  return dist.storeApp !== undefined && dist.storePro === undefined
+    ? { ...dist, storePro: dist.storeApp }
+    : dist;
+}
+
 function mapBlueprintKeys(node) {
   if (Array.isArray(node)) return node.map(mapBlueprintKeys);
   if (!node || typeof node !== 'object') return node;
@@ -165,10 +172,7 @@ function mapBlueprintKeys(node) {
     const mapped = SNAKE_KEY_MAP[key] || key;
     out[mapped] = mapBlueprintKeys(val);
   }
-  if (out.storeApp !== undefined && out.storePro === undefined) {
-    out.storePro = out.storeApp;
-  }
-  return out;
+  return syncStoreProFlag(out);
 }
 
 /**
@@ -239,18 +243,36 @@ function normalizeStoreAppFiles(bp, rawFiles) {
   const canonicalId = `${bp.id}-app`;
   const legacyLib = `${snake}_pro_lib`;
   const canonicalLib = `${snake}_app_lib`;
-  const out = {};
-  for (const [relPath, content] of Object.entries(rawFiles)) {
-    out[relPath] = typeof content === 'string'
-      ? content.replaceAll(legacyId, canonicalId).replaceAll(legacyLib, canonicalLib)
-      : content;
+  const out = { ...rawFiles };
+
+  if (typeof out['package.json'] === 'string') {
+    const pkg = JSON.parse(out['package.json']);
+    if (pkg.name === legacyId) pkg.name = canonicalId;
+    out['package.json'] = `${JSON.stringify(pkg, null, 2)}\n`;
+  }
+  if (typeof out['app/src-tauri/Cargo.toml'] === 'string') {
+    out['app/src-tauri/Cargo.toml'] = out['app/src-tauri/Cargo.toml']
+      .replace(`name = "${legacyId}"`, `name = "${canonicalId}"`)
+      .replace(`name = "${legacyLib}"`, `name = "${canonicalLib}"`);
+  }
+  if (typeof out['app/src-tauri/src/main.rs'] === 'string') {
+    out['app/src-tauri/src/main.rs'] = out['app/src-tauri/src/main.rs']
+      .replace(`${legacyLib}::run()`, `${canonicalLib}::run()`);
+  }
+  if (typeof out['app/src-tauri/windows/AppxManifest.xml'] === 'string') {
+    out['app/src-tauri/windows/AppxManifest.xml'] = out['app/src-tauri/windows/AppxManifest.xml']
+      .replace(`Executable="${legacyId}.exe"`, `Executable="${canonicalId}.exe"`);
+  }
+  if (typeof out['app/test/store.test.mjs'] === 'string') {
+    out['app/test/store.test.mjs'] = out['app/test/store.test.mjs']
+      .replaceAll(`test('${legacyId} `, `test('${canonicalId} `);
   }
   return out;
 }
 
 export function forgeCharacterApp(input) {
-  const normalizedInput = input && typeof input === 'object' && input.distribution && input.distribution.storeApp !== undefined && input.distribution.storePro === undefined
-    ? { ...input, distribution: { ...input.distribution, storePro: input.distribution.storeApp } }
+  const normalizedInput = input && typeof input === 'object' && input.distribution
+    ? { ...input, distribution: syncStoreProFlag(input.distribution) }
     : input;
   const checked = validateBlueprint(normalizedInput);
   if (!checked.ok) {
@@ -268,9 +290,9 @@ export function forgeCharacterApp(input) {
   const blueprintYamlKey = `blueprints/${checked.blueprint.id}.yaml`;
   const normalizedEngineFiles = { ...scaffold.engineFiles };
   if (typeof normalizedEngineFiles[blueprintYamlKey] === 'string') {
-    normalizedEngineFiles[blueprintYamlKey] = normalizedEngineFiles[blueprintYamlKey].replace('  store_pro: ', '  store_app: ');
+    normalizedEngineFiles[blueprintYamlKey] = normalizedEngineFiles[blueprintYamlKey].replace(/^  store_pro: /m, '  store_app: ');
   }
-  const blueprintYaml = generateBlueprintYaml(checked.blueprint).replace('  store_pro: ', '  store_app: ');
+  const blueprintYaml = generateBlueprintYaml(checked.blueprint).replace(/^  store_pro: /m, '  store_app: ');
 
   return {
     ok: cspCheck.ok && glbCheck.ok,
@@ -312,19 +334,35 @@ export function writeFileMap(baseDir, fileMap) {
   return count;
 }
 
+function assertSafeWorkspaceTargets(engineDir, storeDir, storePackageName) {
+  if (existsSync(join(engineDir, 'product.lock'))) {
+    throw new Error(`Refusing workspace collision: ${engineDir} already holds a Store companion (product.lock)`);
+  }
+  if (!storeDir) return;
+  if (existsSync(join(storeDir, 'blueprints'))) {
+    throw new Error(`Refusing workspace collision: ${storeDir} already holds an engine workspace (blueprints/)`);
+  }
+  const storePkgPath = join(storeDir, 'package.json');
+  if (existsSync(storePkgPath)) {
+    const existing = JSON.parse(readFileSync(storePkgPath, 'utf8'));
+    if (existing?.name && existing.name !== storePackageName) {
+      throw new Error(`Refusing workspace collision: ${storeDir} belongs to package "${existing.name}"`);
+    }
+  }
+}
+
 export function writeForgedWorkspace(forged, opts = {}) {
   if (!forged?.ok || !forged.engineFiles) {
     throw new Error('Cannot write failed forge output');
   }
   const outRoot = resolve(opts.outDir || join(process.cwd(), 'dist', forged.blueprint.id));
   const engineDir = join(outRoot, forged.blueprint.id);
-  const engineWritten = writeFileMap(engineDir, forged.engineFiles);
-  let storeWritten = 0;
-  let storeDir = null;
   const storeFiles = forged.storeAppFiles ?? forged.storeProFiles;
-  if (opts.withStore !== false && storeFiles) {
-    storeDir = join(outRoot, `${forged.blueprint.id}-app`);
-    storeWritten = writeFileMap(storeDir, storeFiles);
-  }
+  const writeStore = opts.withStore !== false && Boolean(storeFiles) && Object.keys(storeFiles).length > 0;
+  const storeDir = writeStore ? join(outRoot, `${forged.blueprint.id}-app`) : null;
+  assertSafeWorkspaceTargets(engineDir, storeDir, `${forged.blueprint.id}-app`);
+
+  const engineWritten = writeFileMap(engineDir, forged.engineFiles);
+  const storeWritten = writeStore ? writeFileMap(storeDir, storeFiles) : 0;
   return { outRoot, engineDir, storeDir, engineWritten, storeWritten };
 }
