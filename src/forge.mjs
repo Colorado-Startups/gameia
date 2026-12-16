@@ -87,11 +87,51 @@ export function loadArchetypes() {
   }));
 }
 
+function splitFlowEntries(inner) {
+  const parts = [];
+  let cur = '';
+  let quote = '';
+  let escaped = false;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (quote === '"' && ch === '\\' && !escaped) {
+      escaped = true;
+      cur += ch;
+      continue;
+    }
+    if ((ch === '"' || ch === "'") && !escaped) {
+      quote = quote === ch ? '' : (quote || ch);
+    }
+    escaped = false;
+    if (ch === ',' && !quote) {
+      if (cur.trim()) parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
 function parseScalarYamlValue(raw) {
   const trimmed = raw.trim();
   if (trimmed === 'true') return true;
   if (trimmed === 'false') return false;
   if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    const out = {};
+    for (const entry of splitFlowEntries(trimmed.slice(1, -1))) {
+      const idx = entry.indexOf(':');
+      if (idx <= 0) {
+        throw new Error(`Invalid flow YAML entry "${entry}"`);
+      }
+      const k = entry.slice(0, idx).trim();
+      const v = entry.slice(idx + 1).trim();
+      out[k] = parseScalarYamlValue(v);
+    }
+    return out;
+  }
   if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
     return trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed.slice(1, -1);
   }
@@ -110,6 +150,7 @@ const SNAKE_KEY_MAP = {
   optional_paid_adapters: 'optionalPaidAdapters',
   rive_editor: 'riveEditor',
   elevenlabs: 'elevenLabs',
+  boss_audits: 'bossAudits',
   domain_tools: 'domainTools',
   ai_clients: 'aiClients',
 };

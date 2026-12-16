@@ -10,10 +10,12 @@ import {
   loadArchetypes,
   OPTIONAL_PAID_ADAPTERS,
   OSS_PIPELINE_MATRIX,
+  parseBlueprintText,
   selfBootstrapGameia,
   writeFileMap,
   writeForgedWorkspace,
 } from '../src/forge.mjs';
+import { validateBlueprint } from '@colorado-startups/character-kit/scaffold';
 
 test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC defaults', () => {
   const res = selfBootstrapGameia();
@@ -100,6 +102,11 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
     assert.ok(dual.storeWritten >= 13);
     assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), true);
     assert.throws(() => writeFileMap(tmp, { '../escape.txt': 'nope' }), /Refusing path escape/);
+
+    // Generated blueprints/<id>.yaml (including flow objects & boss_audits) round-trips cleanly
+    const yamlCheck = validateBlueprint(parseBlueprintText(forged.blueprintYaml, 'solforge.yaml'));
+    assert.equal(yamlCheck.ok, true, yamlCheck.errors.join('; '));
+    assert.equal(yamlCheck.blueprint.bossAudits.length, 5);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
