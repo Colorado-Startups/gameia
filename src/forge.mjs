@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.2.0.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   generateBlueprintYaml,
   scaffoldCharacterApp,
@@ -81,11 +81,109 @@ export const OPTIONAL_PAID_ADAPTERS = Object.freeze([
 export function loadArchetypes() {
   return Object.entries(STARTER_ARCHETYPES).map(([id, def]) => ({
     id,
-    title: def.title ?? id,
+    title: def.label ?? id,
     summary: def.summary ?? '',
-    quests: def.quests ?? [],
-    bossAudits: def.bossAudits ?? [],
+    defaultTools: Array.isArray(def.defaultTools) ? [...def.defaultTools] : [],
   }));
+}
+
+function parseScalarYamlValue(raw) {
+  const trimmed = raw.trim();
+  if (trimmed === 'true') return true;
+  if (trimmed === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    return trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+const SNAKE_KEY_MAP = {
+  repo_owner: 'repoOwner',
+  kit_version: 'kitVersion',
+  bundle_id_prefix: 'bundleIdPrefix',
+  linux_free: 'linuxFree',
+  store_pro: 'storePro',
+  store_price_usd: 'storePriceUsd',
+  asset_pipelines: 'assetPipelines',
+  oss_first: 'ossFirst',
+  optional_paid_adapters: 'optionalPaidAdapters',
+  rive_editor: 'riveEditor',
+  elevenlabs: 'elevenLabs',
+  domain_tools: 'domainTools',
+  ai_clients: 'aiClients',
+};
+
+function mapBlueprintKeys(node) {
+  if (Array.isArray(node)) return node.map(mapBlueprintKeys);
+  if (!node || typeof node !== 'object') return node;
+  const out = {};
+  for (const [key, val] of Object.entries(node)) {
+    const mapped = SNAKE_KEY_MAP[key] || key;
+    out[mapped] = mapBlueprintKeys(val);
+  }
+  return out;
+}
+
+/**
+ * Parses a blueprint file in JSON or `blueprints/<id>.yaml` subset syntax.
+ */
+export function parseBlueprintText(rawText, fileName = 'blueprint.json') {
+  const trimmed = String(rawText ?? '').trim();
+  if (!trimmed) {
+    throw new Error('Blueprint file is empty');
+  }
+  if (fileName.endsWith('.json') || trimmed.startsWith('{')) {
+    return mapBlueprintKeys(JSON.parse(trimmed));
+  }
+
+  const root = {};
+  const stack = [{ indent: -1, container: root, parentKey: null, parentObj: null }];
+  for (const rawLine of trimmed.split(/\r?\n/)) {
+    const commentStripped = rawLine.replace(/^\s*#.*$/, '');
+    if (!commentStripped.trim()) continue;
+    const indent = commentStripped.match(/^ */)[0].length;
+    const line = commentStripped.trim();
+
+    while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
+      stack.pop();
+    }
+    const top = stack[stack.length - 1];
+
+    if (line.startsWith('- ')) {
+      const val = parseScalarYamlValue(line.slice(2));
+      if (!Array.isArray(top.container)) {
+        if (!top.parentObj || !top.parentKey) {
+          throw new Error(`Unexpected list item near "${line}"`);
+        }
+        const arr = [];
+        top.parentObj[top.parentKey] = arr;
+        top.container = arr;
+      }
+      top.container.push(val);
+      continue;
+    }
+
+    const colonIdx = line.indexOf(':');
+    if (colonIdx <= 0) {
+      throw new Error(`Invalid YAML blueprint line "${line}"`);
+    }
+    const key = line.slice(0, colonIdx).trim();
+    const rest = line.slice(colonIdx + 1).trim();
+    if (rest === '') {
+      const child = {};
+      top.container[key] = child;
+      stack.push({ indent, container: child, parentKey: key, parentObj: top.container });
+    } else {
+      top.container[key] = parseScalarYamlValue(rest);
+    }
+  }
+  return mapBlueprintKeys(root);
+}
+
+export function loadBlueprintFile(filePath) {
+  const text = readFileSync(filePath, 'utf8');
+  return parseBlueprintText(text, filePath);
 }
 
 export function forgeCharacterApp(input) {
@@ -125,12 +223,13 @@ export function selfBootstrapGameia() {
   return forgeCharacterApp(GAMEIA_BLUEPRINT_INPUT);
 }
 
-function writeFileMap(baseDir, fileMap) {
+export function writeFileMap(baseDir, fileMap) {
   const root = resolve(baseDir);
   let count = 0;
   for (const [relPath, content] of Object.entries(fileMap)) {
     const absPath = resolve(root, relPath);
-    if (!absPath.startsWith(`${root}/`)) {
+    const rel = relative(root, absPath);
+    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       throw new Error(`Refusing path escape outside ${root}: ${relPath}`);
     }
     mkdirSync(dirname(absPath), { recursive: true });
