@@ -93,6 +93,6 @@ export function planOssPipelineRun(adapterId, params = {}) {
     origin: adapter.origin,
     costUsd: 0,
     command: adapter.command,
-    targetSlug: String(params.slug || 'gameia'),
+    targetSlug: String(params?.slug || 'gameia'),
   };
 }

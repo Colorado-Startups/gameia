@@ -42,7 +42,7 @@ export function planOptionalPaidRun(adapterId, opts = {}) {
   if (!def) {
     return { ok: false, enabled: false, error: `Unknown optional adapter "${adapterId}"` };
   }
-  if (opts.enabled !== true) {
+  if (opts?.enabled !== true) {
     return {
       ok: false,
       enabled: false,

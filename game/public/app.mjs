@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Zero-bundler Mother Gaia 3D Forge UI (strict CSP + safe DOM APIs).
+// Zero-bundler Mother Gaia 3D Forge UI (strict CSP + GLB 2.0 loader + safe DOM APIs).
 
 const SETUP_STEPS = [
   '1 Connect AI Desktop (14 clients)',
@@ -44,6 +44,62 @@ const PAID_BYO_ADAPTERS = [
   { id: 'suno', label: 'Suno Soundtrack (Optional SaaS · Off by default)' },
 ];
 
+const GLTF_MAGIC = 0x46546c67;
+
+export function extractGlbWireframe(buffer) {
+  const view = new DataView(buffer);
+  if (buffer.byteLength < 20 || view.getUint32(0, true) !== GLTF_MAGIC) {
+    throw new Error('Invalid GLB header');
+  }
+  const jsonLen = view.getUint32(12, true);
+  const jsonBytes = new Uint8Array(buffer, 20, jsonLen);
+  const gltf = JSON.parse(new TextDecoder().decode(jsonBytes));
+  const binHeaderOffset = 20 + jsonLen;
+  if (binHeaderOffset + 8 > buffer.byteLength) {
+    throw new Error('Missing GLB binary chunk');
+  }
+  const binLen = view.getUint32(binHeaderOffset, true);
+  const binStart = binHeaderOffset + 8;
+
+  const prim = gltf.meshes?.[0]?.primitives?.[0];
+  const posIdx = prim?.attributes?.POSITION;
+  if (typeof posIdx !== 'number') {
+    throw new Error('GLB primitive missing POSITION attribute');
+  }
+  const posAcc = gltf.accessors[posIdx];
+  const posBv = gltf.bufferViews[posAcc.bufferView];
+  const posByteOffset = binStart + (posBv.byteOffset ?? 0) + (posAcc.byteOffset ?? 0);
+  const vertices = [];
+  for (let i = 0; i < posAcc.count; i += 1) {
+    const base = posByteOffset + i * 12;
+    vertices.push([
+      view.getFloat32(base, true),
+      view.getFloat32(base + 4, true),
+      view.getFloat32(base + 8, true),
+    ]);
+  }
+
+  const edges = [];
+  if (typeof prim.indices === 'number') {
+    const idxAcc = gltf.accessors[prim.indices];
+    const idxBv = gltf.bufferViews[idxAcc.bufferView];
+    const idxStart = binStart + (idxBv.byteOffset ?? 0) + (idxAcc.byteOffset ?? 0);
+    const readIdx = idxAcc.componentType === 5125
+      ? (k) => view.getUint32(idxStart + k * 4, true)
+      : (k) => view.getUint16(idxStart + k * 2, true);
+    for (let i = 0; i + 2 < idxAcc.count; i += 3) {
+      const a = readIdx(i);
+      const b = readIdx(i + 1);
+      const c = readIdx(i + 2);
+      edges.push([a, b], [b, c], [c, a]);
+    }
+  }
+  if (binLen <= 0 || vertices.length === 0) {
+    throw new Error('Empty GLB mesh');
+  }
+  return { vertices, edges, triangles: Math.floor(edges.length / 3) };
+}
+
 function fillListPanel(doc, panelId, title, items, ordered = false, badgeClass = '') {
   const host = doc.getElementById(panelId);
   if (!host) return;
@@ -62,7 +118,7 @@ function fillListPanel(doc, panelId, title, items, ordered = false, badgeClass =
   host.appendChild(list);
 }
 
-function drawStageFrame(canvas, angleRad, mode) {
+function drawMeshFrame(canvas, mesh, angleRad, mode) {
   if (!canvas || typeof canvas.getContext !== 'function') return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -72,41 +128,52 @@ function drawStageFrame(canvas, angleRad, mode) {
   ctx.fillRect(0, 0, w, h);
 
   const cx = w / 2;
-  const cy = h / 2;
-  const r = 68;
-  ctx.strokeStyle = mode === 'sample' ? '#38bdf8' : '#34d399';
-  ctx.lineWidth = 2;
+  const cy = h / 2 + 6;
+  const scale = 72;
+  const cosA = Math.cos(angleRad);
+  const sinA = Math.sin(angleRad);
 
-  const pts = [];
-  for (let i = 0; i < 6; i += 1) {
-    const a = angleRad + (i * Math.PI) / 3;
-    pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * (r * 0.55)]);
+  if (mesh && mesh.vertices.length > 0) {
+    const projected = mesh.vertices.map(([vx, vy, vz]) => {
+      const rx = vx * cosA - vz * sinA;
+      const rz = vx * sinA + vz * cosA;
+      const py = vy * 0.9 - rz * 0.25;
+      return [cx + rx * scale, cy - py * scale];
+    });
+    ctx.strokeStyle = mode === 'live' ? '#34d399' : '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [a, b] of mesh.edges) {
+      const p1 = projected[a];
+      const p2 = projected[b];
+      if (!p1 || !p2) continue;
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.lineTo(p2[0], p2[1]);
+    }
+    ctx.stroke();
   }
-  ctx.beginPath();
-  for (let i = 0; i < pts.length; i += 1) {
-    const next = pts[(i + 1) % pts.length];
-    ctx.moveTo(pts[i][0], pts[i][1]);
-    ctx.lineTo(next[0], next[1]);
-    ctx.moveTo(pts[i][0], pts[i][1]);
-    ctx.lineTo(cx, cy - 58);
-    ctx.moveTo(pts[i][0], pts[i][1]);
-    ctx.lineTo(cx, cy + 58);
-  }
-  ctx.stroke();
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = '600 13px system-ui, sans-serif';
-  ctx.fillText(`Mother Gaia Forge · Mode: ${mode.toUpperCase()}`, 14, 24);
+  const statusLabel = mesh
+    ? `gameia.glb (${mesh.triangles} tris) · ${mode.toUpperCase()}`
+    : `Loading gameia.glb... · ${mode.toUpperCase()}`;
+  ctx.fillText(statusLabel, 14, 24);
 }
 
 export function bootGameiaStage(doc = globalThis.document) {
+  const prefersReducedMotion = Boolean(
+    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,
+  );
   const state = {
     mode: 'sample',
-    motionPaused: false,
+    motionPaused: prefersReducedMotion,
     muted: false,
     selectedArchetype: 'workflow',
-    angle: 0.4,
+    angle: 0.45,
+    mesh: null,
     timerId: null,
+    serverConnected: false,
   };
   if (!doc || typeof doc.getElementById !== 'function') {
     return state;
@@ -136,32 +203,82 @@ export function bootGameiaStage(doc = globalThis.document) {
   );
 
   const canvas = doc.getElementById('stageCanvas');
-  drawStageFrame(canvas, state.angle, state.mode);
-
+  const stageMeta = doc.getElementById('stageMeta');
   const sampleBtn = doc.getElementById('sampleToggle');
-  sampleBtn?.addEventListener('click', () => {
-    state.mode = state.mode === 'sample' ? 'live' : 'sample';
-    sampleBtn.textContent = state.mode === 'sample' ? 'Sample Mode: On ($0)' : 'Sample Mode: Live';
-    drawStageFrame(canvas, state.angle, state.mode);
+  const motionBtn = doc.getElementById('motionToggle');
+  const muteBtn = doc.getElementById('muteToggle');
+
+  if (motionBtn) {
+    motionBtn.textContent = state.motionPaused ? 'Resume motion' : 'Pause motion';
+  }
+  drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
+
+  if (typeof globalThis.fetch === 'function') {
+    void globalThis
+      .fetch('./assets/gameia.glb')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((buf) => {
+        state.mesh = extractGlbWireframe(buf);
+        if (stageMeta) {
+          stageMeta.textContent = `Loaded gameia.glb (${state.mesh.triangles} triangles · <=25,000 budget · ${state.mode} mode)`;
+        }
+        drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
+      })
+      .catch(() => {
+        if (stageMeta) {
+          stageMeta.textContent = 'Sample preview active (gameia.glb offline fallback)';
+        }
+      });
+  }
+
+  sampleBtn?.addEventListener('click', async () => {
+    if (state.mode === 'sample') {
+      if (typeof globalThis.fetch === 'function') {
+        try {
+          const res = await globalThis.fetch('/.well-known/mcp/server-card.json');
+          if (res.ok) {
+            state.mode = 'live';
+            state.serverConnected = true;
+            sampleBtn.textContent = 'Live /mcp: Connected';
+            if (stageMeta) stageMeta.textContent = 'Connected to live Gameia /mcp Worker endpoint.';
+            drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
+            return;
+          }
+        } catch {
+          // Stay cleanly in Sample Mode if no Worker /mcp endpoint responds.
+        }
+      }
+      state.serverConnected = false;
+      sampleBtn.textContent = 'Sample Mode: On (No /mcp Paired)';
+      if (stageMeta) {
+        stageMeta.textContent = 'No live /mcp endpoint paired yet; staying safely in Sample Mode ($0).';
+      }
+      return;
+    }
+    state.mode = 'sample';
+    state.serverConnected = false;
+    sampleBtn.textContent = 'Sample Mode: On ($0)';
+    drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
   });
 
-  const motionBtn = doc.getElementById('motionToggle');
   motionBtn?.addEventListener('click', () => {
     state.motionPaused = !state.motionPaused;
     motionBtn.textContent = state.motionPaused ? 'Resume motion' : 'Pause motion';
   });
 
-  const muteBtn = doc.getElementById('muteToggle');
   muteBtn?.addEventListener('click', () => {
     state.muted = !state.muted;
     muteBtn.textContent = state.muted ? 'Unmute audio' : 'Mute audio';
   });
 
-  if (typeof globalThis.setInterval === 'function' && canvas) {
+  if (typeof globalThis.setInterval === 'function' && canvas && !state.motionPaused) {
     state.timerId = globalThis.setInterval(() => {
       if (state.motionPaused) return;
-      state.angle += 0.04;
-      drawStageFrame(canvas, state.angle, state.mode);
+      state.angle += 0.035;
+      drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
     }, 50);
   }
 

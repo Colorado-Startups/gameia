@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { assertStrictCspHtml, validateGlbBuffer } from '@colorado-startups/character-kit/game';
-import { bootGameiaStage } from '../game/public/app.mjs';
+import { bootGameiaStage, extractGlbWireframe } from '../game/public/app.mjs';
 import { listOssAdapters, planOssPipelineRun } from '../pipelines/oss/index.mjs';
 import { listOptionalPaidAdapters, planOptionalPaidRun } from '../pipelines/optional-paid/index.mjs';
 
-test('Mother Gaia stage HTML passes strict CSP and app.mjs has zero bare imports', () => {
+test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors reduced motion', () => {
   const html = readFileSync(new URL('../game/public/index.html', import.meta.url), 'utf8');
   const csp = assertStrictCspHtml(html);
   assert.equal(csp.ok, true, csp.errors.join('; '));
@@ -16,8 +16,20 @@ test('Mother Gaia stage HTML passes strict CSP and app.mjs has zero bare imports
   const appJs = readFileSync(new URL('../game/public/app.mjs', import.meta.url), 'utf8');
   assert.equal(appJs.includes('@colorado-startups/'), false);
 
-  const stage = bootGameiaStage(null);
-  assert.equal(stage.mode, 'sample');
+  const glbBytes = readFileSync(new URL('../game/public/assets/gameia.glb', import.meta.url));
+  const mesh = extractGlbWireframe(glbBytes.buffer.slice(glbBytes.byteOffset, glbBytes.byteOffset + glbBytes.byteLength));
+  assert.ok(mesh.vertices.length > 0);
+  assert.ok(mesh.triangles > 0);
+
+  const prevMatchMedia = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    const stage = bootGameiaStage(null);
+    assert.equal(stage.mode, 'sample');
+    assert.equal(stage.motionPaused, true);
+  } finally {
+    globalThis.matchMedia = prevMatchMedia;
+  }
 });
 
 test('game/public/assets/gameia.glb passes GLB magic and <=25,000 triangle budget', () => {
