@@ -213,6 +213,23 @@ export function bootGameiaStage(doc = globalThis.document) {
   }
   drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
 
+  const syncMotionLoop = () => {
+    if (state.motionPaused) {
+      if (state.timerId !== null && typeof globalThis.clearInterval === 'function') {
+        globalThis.clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      return;
+    }
+    if (state.timerId === null && canvas && typeof globalThis.setInterval === 'function') {
+      state.timerId = globalThis.setInterval(() => {
+        if (state.motionPaused) return;
+        state.angle += 0.035;
+        drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
+      }, 50);
+    }
+  };
+
   if (typeof globalThis.fetch === 'function') {
     void globalThis
       .fetch('./assets/gameia.glb')
@@ -240,15 +257,18 @@ export function bootGameiaStage(doc = globalThis.document) {
         try {
           const res = await globalThis.fetch('/.well-known/mcp/server-card.json');
           if (res.ok) {
-            state.mode = 'live';
-            state.serverConnected = true;
-            sampleBtn.textContent = 'Live /mcp: Connected';
-            if (stageMeta) stageMeta.textContent = 'Connected to live Gameia /mcp Worker endpoint.';
-            drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
-            return;
+            const card = await res.json();
+            if (card && typeof card === 'object' && (card.serverInfo?.name || card.name || card.protocolVersion)) {
+              state.mode = 'live';
+              state.serverConnected = true;
+              sampleBtn.textContent = 'Live /mcp: Connected';
+              if (stageMeta) stageMeta.textContent = 'Connected to live Gameia /mcp Worker endpoint.';
+              drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
+              return;
+            }
           }
         } catch {
-          // Stay cleanly in Sample Mode if no Worker /mcp endpoint responds.
+          // Stay cleanly in Sample Mode if no Worker /mcp endpoint responds with valid JSON.
         }
       }
       state.serverConnected = false;
@@ -261,12 +281,18 @@ export function bootGameiaStage(doc = globalThis.document) {
     state.mode = 'sample';
     state.serverConnected = false;
     sampleBtn.textContent = 'Sample Mode: On ($0)';
+    if (stageMeta) {
+      stageMeta.textContent = state.mesh
+        ? `Loaded gameia.glb (${state.mesh.triangles} triangles · <=25,000 budget · sample mode)`
+        : 'Sample Mode active ($0).';
+    }
     drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
   });
 
   motionBtn?.addEventListener('click', () => {
     state.motionPaused = !state.motionPaused;
     motionBtn.textContent = state.motionPaused ? 'Resume motion' : 'Pause motion';
+    syncMotionLoop();
   });
 
   muteBtn?.addEventListener('click', () => {
@@ -274,13 +300,7 @@ export function bootGameiaStage(doc = globalThis.document) {
     muteBtn.textContent = state.muted ? 'Unmute audio' : 'Mute audio';
   });
 
-  if (typeof globalThis.setInterval === 'function' && canvas && !state.motionPaused) {
-    state.timerId = globalThis.setInterval(() => {
-      if (state.motionPaused) return;
-      state.angle += 0.035;
-      drawMeshFrame(canvas, state.mesh, state.angle, state.mode);
-    }, 50);
-  }
+  syncMotionLoop();
 
   return state;
 }

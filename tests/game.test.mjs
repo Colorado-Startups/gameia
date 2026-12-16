@@ -27,6 +27,30 @@ test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors r
     const stage = bootGameiaStage(null);
     assert.equal(stage.mode, 'sample');
     assert.equal(stage.motionPaused, true);
+
+    const listeners = new Map();
+    const els = new Map([
+      ['stageCanvas', { width: 480, height: 240, getContext: () => null }],
+      ['motionToggle', { textContent: '', addEventListener: (ev, fn) => listeners.set(`motion:${ev}`, fn) }],
+      ['sampleToggle', { textContent: '', addEventListener: (ev, fn) => listeners.set(`sample:${ev}`, fn) }],
+      ['muteToggle', { textContent: '', addEventListener: () => {} }],
+      ['stageMeta', { textContent: '' }],
+    ]);
+    const mockDoc = {
+      getElementById: (id) => els.get(id) ?? null,
+      createElement: () => ({ className: '', textContent: '', appendChild() {} }),
+    };
+    const mockStage = bootGameiaStage(mockDoc);
+    assert.equal(mockStage.motionPaused, true);
+    assert.equal(mockStage.timerId, null);
+
+    listeners.get('motion:click')();
+    assert.equal(mockStage.motionPaused, false);
+    assert.notEqual(mockStage.timerId, null);
+
+    listeners.get('motion:click')();
+    assert.equal(mockStage.motionPaused, true);
+    assert.equal(mockStage.timerId, null);
   } finally {
     globalThis.matchMedia = prevMatchMedia;
   }
