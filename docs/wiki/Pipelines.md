@@ -1,6 +1,6 @@
 # Non-PRC Open-Weight Pipelines
 
-Backed by [`@colorado-startups/character-kit/registry`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0` `OSS_CREATIVE_STACK`, `WORKERS_AI_CATALOG`, `OPTIONAL_PAID_ADAPTERS`, `getOssTool`, and `validateOssModelList`).
+Backed by [`@colorado-startups/character-kit/registry`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0` `OSS_CREATIVE_STACK`, `WORKERS_AI_REGISTRY`, `OPTIONAL_PAID_ADAPTERS`, `getOssTool`, and `validateOssModelList`).
 
 | Category | Chosen Tooling | License | Origin Check | Opt-In / Paid Add-on (Default `false`) |
 |---|---|---|---|---|
@@ -17,6 +17,6 @@ Backed by [`@colorado-startups/character-kit/registry`](https://github.com/Color
 
 | Model / Stack | Policy Status | Enforced By |
 |---|---|---|
-| `23` PRC API/cloud domains (`PRC_BLOCKED_DOMAINS`) | Permanently hard-blocked (zero data egress) | `validateBlueprint` / `isBlockedPrcDomain` |
+| `23` PRC API/cloud domains (`PRC_BLOCKED_DOMAINS`) | Permanently hard-blocked (zero data egress) | `validateBlueprint` / `isBlockedPrcHost` |
 | PRC open-weight models (`qwen`, `hunyuan`, `wan`, `ming-image`, `deepseek`, etc.) | Held off / deferred by owner policy | `validateOssModelList` / `validateWorkersAiModelId` |
 | `FLUX.1 [dev]` & `piper1-gpl` | Non-commercial / copy-left distribution risk | `validateOssModelList` |

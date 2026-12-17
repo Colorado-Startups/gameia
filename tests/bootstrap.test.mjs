@@ -26,9 +26,11 @@ test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC
   assert.equal(res.blueprint.distribution.storePriceUsd, 99);
   assert.equal(res.blueprint.assetPipelines.ossFirst, true);
   assert.ok(res.engineFiles['game/public/assets/character.glb']);
+  assert.ok(res.engineFiles['game/public/gameia.glb']);
   assert.ok(res.engineFiles['blueprints/gameia.yaml'].includes('store_app: true'));
   assert.ok(res.engineFiles['scripts/blender-export-glb.py'].includes('export_draco_mesh_compression_enable=False'));
   assert.ok(res.storeAppFiles['app/src-tauri/tauri.conf.json']);
+  assert.ok(res.storeAppFiles['app/src/gameia.glb']);
   assert.ok(res.storeAppFiles['package.json'].includes('"gameia-app"'));
   assert.equal(OSS_PIPELINE_MATRIX.length, 13);
   assert.equal(OPTIONAL_PAID_ADAPTERS.length, 5);

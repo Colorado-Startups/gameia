@@ -292,7 +292,17 @@ export function forgeCharacterApp(input) {
   const cspCheck = assertStrictCspHtml(scaffold.engineFiles['game/public/index.html']);
   const stageGlb = buildMinimalGlb({ name: checked.blueprint.name });
   const glbCheck = validateGlbBuffer(stageGlb);
-  const storeAppFiles = scaffold.storeAppFiles;
+  const storeAppFiles = scaffold.storeAppFiles && Object.keys(scaffold.storeAppFiles).length > 0
+    ? {
+        ...scaffold.storeAppFiles,
+        [`app/src/${checked.blueprint.id}.glb`]: stageGlb,
+      }
+    : scaffold.storeAppFiles;
+  const engineFiles = {
+    ...scaffold.engineFiles,
+    'game/public/assets/character.glb': stageGlb,
+    [`game/public/${checked.blueprint.id}.glb`]: stageGlb,
+  };
   const blueprintYaml = generateBlueprintYaml(checked.blueprint);
 
   return {
@@ -300,13 +310,10 @@ export function forgeCharacterApp(input) {
     errors: [...cspCheck.errors, ...glbCheck.errors],
     blueprint: checked.blueprint,
     blueprintYaml,
-    engineFiles: {
-      ...scaffold.engineFiles,
-      'game/public/assets/character.glb': stageGlb,
-    },
+    engineFiles,
     storeAppFiles,
     metrics: {
-      engineFileCount: Object.keys(scaffold.engineFiles).length + 1,
+      engineFileCount: Object.keys(engineFiles).length,
       storeFileCount: Object.keys(storeAppFiles || {}).length,
       stageGlbBytes: stageGlb.length,
       ossPipelineCount: checked.blueprint.assetPipelines.models.length,
