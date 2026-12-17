@@ -32,7 +32,7 @@ flowchart LR
 | Optional Paid BYO Adapters | `5` | Disabled (`false`) by default (`meshy3d`, `riveEditor`, `elevenLabs`, `suno`, `briaFibo2`) |
 | Opt-in Workers AI | `10,000` Neurons/day | Cardless `$0` `env.AI` binding (`workersAi.enabled: false` by default) |
 | Worker Crons | `0` | Stays inside Cloudflare Free Tier limits |
-| Linux Price | `$0` | Free OSS AppImage & `.deb` (`Apache-2.0`) |
+| Linux Price | `$0` | Free OSS `x64` & `arm64` AppImage & `.deb` (`Apache-2.0`) |
 | Store Companion Price | `$99` | Optional Store companion wrapper (`-app`, Mac & Windows) |
 
 ## Non-PRC Open-Weight Stack vs Optional Paid Add-ons
@@ -52,9 +52,19 @@ flowchart LR
 ```bash
 node src/cli.mjs archetypes
 node src/cli.mjs bootstrap --dry-run
-node src/cli.mjs forge --id solforge --name "Solforge" --archetype workflow --dry-run
-npm test
+node src/cli.mjs forge --id solforge --name "Solforge" --archetype workflow --workers-ai --dry-run
+node scripts/package-packs.mjs --public
+npm test # 14/14 unit + conformance tests
 ```
+
+## Runtime Highlights (`v0.1.0`)
+
+| Surface | Details | Source |
+|---|---|---|
+| Interactive 3D Stage | WebGL PBR shader, `3` lighting presets, `3` camera presets, `5` archetype themes, live GLB inspector (`<= 8 MiB`, `<= 25k` tris, `--no-draco`) | [`stage-gl.mjs`](game/public/stage-gl.mjs), [`app.mjs`](game/public/app.mjs) |
+| 5-Step Guided Wizard | Dynamic 14-client selector (`GET /api/clients` + gitignored `generated/ai-clients.json`), `--workers-ai` generator, `/mcp` handshake tester | [`wizard.mjs`](game/public/wizard.mjs) |
+| Worker Endpoints | `/mcp`, `/.well-known/mcp/server-card.json`, `GET /health`, `GET /api/health`, `GET /api/clients`, SSRF-guarded `POST /api/verify-mcp` | [`worker/src/index.mjs`](worker/src/index.mjs) |
+| Native Desktop Isolation | Strict CSP, Tauri 2 window capabilities (`main` vs `approve-*`), SHA-256 Wax Seal dialog | [`approve.html`](game/public/approve.html), [`main.json`](desktop-linux/src-tauri/capabilities/main.json) |
 
 ## Navigation & Session Handoff
 
@@ -62,16 +72,17 @@ npm test
 |---|---|---|
 | [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Live | Mother Gaia 3D Forge UI + `/mcp` Worker (`8` tools, `0` crons) |
 | [GitHub Visual Wiki](https://github.com/Colorado-Startups/gameia/wiki) | Synced | Live visual wiki synced from [`docs/wiki/`](docs/wiki/Home.md) |
-| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) | Synced | Completed (`#4` to `#7`) & Next-Session Queue (`#8` to `#12`) |
-| [Issues](https://github.com/Colorado-Startups/gameia/issues) | Tracked | Open v0.1.0 / v2 roadmap issues, bugs, and CI tasks |
+| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) | Synced | Completed (`#4` to `#7`, `#10`, `#11`) & Open Queue (`#8`, `#9`, `#12`, `#17`) |
+| [Issues](https://github.com/Colorado-Startups/gameia/issues) | Tracked | Open v0.1.0 release & v2 roadmap issues, bugs, and CI tasks |
 | [Blueprint](blueprints/gameia.yaml) | Verified | Declarative Mother Gaia factory config |
 
-### Next Session Pickup Queue ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45))
+### Release & Next-Session Queue ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45))
 
-| Issue | Priority Scope |
+| Issue | Status / Scope |
 |---|---|
-| [`#8`](https://github.com/Colorado-Startups/gameia/issues/8) | Cut `v0.1.0` public release & verify free Linux packages (`AppImage` & `.deb`) |
-| [`#9`](https://github.com/Colorado-Startups/gameia/issues/9) | Live creative bridges (`blender-3d`, `comfyui-flux-schnell`, `godot-mcp`) |
-| [`#10`](https://github.com/Colorado-Startups/gameia/issues/10) | Interactive onboarding wizard (AI Desktop, GitHub repo, Cloudflare Worker) |
-| [`#11`](https://github.com/Colorado-Startups/gameia/issues/11) | Interactive 3D stage upgrade (PBR lighting, archetype switcher, GLB inspector) |
-| [`#12`](https://github.com/Colorado-Startups/gameia/issues/12) | Optional BYO paid adapter execution (`meshy3d`, `riveEditor`, `elevenLabs`, `suno`) |
+| [`#11`](https://github.com/Colorado-Startups/gameia/issues/11) | Shipped (PR `#16`): Interactive WebGL PBR 3D stage, archetype switcher, live GLB inspector |
+| [`#10`](https://github.com/Colorado-Startups/gameia/issues/10) | Shipped (PR `#18`): 5-step guided wizard, `/api/clients`, `/api/verify-mcp`, `--workers-ai`, Tauri 2 capabilities |
+| [`#8`](https://github.com/Colorado-Startups/gameia/issues/8) | Active: Cut `v0.1.0` public release & verify `x64` + `arm64` Linux packages (`AppImage` & `.deb`) |
+| [`#9`](https://github.com/Colorado-Startups/gameia/issues/9) | Queued: Live creative bridges (`blender-3d`, `comfyui-flux2-klein-4b`, `godot-mcp`) |
+| [`#12`](https://github.com/Colorado-Startups/gameia/issues/12) | Queued: Optional BYO paid adapter execution (`meshy3d`, `riveEditor`, `elevenLabs`, `suno`, `briaFibo2`) |
+| [`#17`](https://github.com/Colorado-Startups/gameia/issues/17) | Queued: Support multi-mesh and scene-node transforms in WebGL stage preview |

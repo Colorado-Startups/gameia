@@ -12,4 +12,6 @@ jobs:
     uses: Colorado-Startups/character-kit/.github/workflows/linux-build.yml@163f5623d0b83ca161dd4169745dadaf41870b10 # v1.4.0
     with:
       app-dir: desktop-linux
-      architectures: x64
+      architectures: x64,arm64
+      bundle-command: "npm ci --no-audit --no-fund && node scripts/package-packs.mjs --public"
+      attach-release: true

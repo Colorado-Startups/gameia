@@ -9,9 +9,9 @@ flowchart TB
   BP["blueprints/<id>.yaml"] --> VAL["validateBlueprint() · Non-PRC Guard"]
   VAL --> ENG["Public Engine Repo (Apache-2.0 · Linux $0)"]
   VAL --> PRO["Optional Private Store Wrapper (-app · $99)"]
-  ENG --> W["Cloudflare /mcp Worker (0 crons)"]
-  ENG --> G["Mother Gaia 3D Stage (Strict CSP · <=25k tris)"]
-  ENG --> C["14 AI Client Packs (packages/pack)"]
+  ENG --> W["Cloudflare /mcp Worker (0 crons · /api/clients · /api/verify-mcp)"]
+  ENG --> G["Mother Gaia WebGL PBR Stage (Strict CSP · <=25k tris · GLB Inspector)"]
+  ENG --> C["5-Step Guided Wizard + 14 AI Client Packs (x64 & arm64 Linux $0)"]
   classDef violet fill:#7C3AED,color:#fff,stroke:#6D28D9;
   classDef cobalt fill:#2563EB,color:#fff,stroke:#1e40af;
   classDef emerald fill:#059669,color:#fff,stroke:#047857;
@@ -27,6 +27,6 @@ flowchart TB
 |---|---|
 | [[Architecture]] | Dual-repo factory topology, `character-kit v1.4.0` seams, security boundaries |
 | [[Pipelines]] | Non-PRC open-weight stack matrix, license audit, excluded models list |
-| [[Roadmap]] | Shipped v1 issues (`#4` to `#7`) & next-session queue (`#8` to `#12`) |
+| [[Roadmap]] | Shipped v0.1.0 work (`#4` to `#7`, `#10`, `#11`), release `#8`, and open queue (`#9`, `#12`, `#17`) |
 | [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Deployed Cloudflare Free Tier studio + `/mcp` endpoint |
 | [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) · [Issues](https://github.com/Colorado-Startups/gameia/issues) | Live GitHub task tracking (`Done` & `Todo` cards) |

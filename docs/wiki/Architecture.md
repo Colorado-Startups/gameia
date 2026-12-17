@@ -30,7 +30,9 @@ flowchart LR
 
 | Gate | Limit | Verifier |
 |---|---|---|
-| Stage Geometry | `<= 25,000` triangles (`character.glb`) | `validateGlbBuffer` |
-| HTML Security | `0` inline scripts or handlers | `assertStrictCspHtml` |
-| Worker Auth | Public `Sample Mode` read/dryRun only; mutations gated | `createMcpWorkerHandler` |
-| Worker Schedule | `0` crons per generated app | `wrangler.jsonc` |
+| Stage Geometry | `<= 25,000` triangles (`character.glb`), `<= 8 MiB`, `--no-draco` | `validateGlbBuffer`, `inspectGlbArrayBuffer` |
+| HTML & Script Budgets | `0` inline scripts or handlers; each `game/public/*.{js,mjs}` `< 15,360` B | `assertStrictCspHtml`, `tests/game.test.mjs` |
+| Client List Hygiene | `0` static `>= 8` AI client lists in tracked code; generated under gitignored `game/public/generated/` | `/api/clients`, `scripts/package-packs.mjs --public` |
+| Endpoint Security | Same-origin CSRF guard, `15/min` rate limit, `4096 B` request cap, `https:` public-only SSRF check | `worker/src/index.mjs` (`/api/verify-mcp`) |
+| Desktop Isolation | `main` window grants `character-kit:default`; `approve-*` grants `character-kit:approve` only | `desktop-linux/src-tauri/capabilities/` |
+| Worker Auth & Schedule | Public `Sample Mode` read/dryRun only; `0` crons per generated app | `createMcpWorkerHandler`, `wrangler.jsonc` |

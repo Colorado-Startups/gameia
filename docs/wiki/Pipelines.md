@@ -20,3 +20,8 @@ Backed by [`@colorado-startups/character-kit/registry`](https://github.com/Color
 | `23` PRC API/cloud domains (`PRC_BLOCKED_DOMAINS`) | Permanently hard-blocked (zero data egress) | `validateBlueprint` / `isBlockedPrcHost` |
 | PRC open-weight models (`qwen`, `hunyuan`, `wan`, `ming-image`, `deepseek`, etc.) | Held off / deferred by owner policy | `validateOssModelList` / `validateWorkersAiModelId` |
 | `FLUX.1 [dev]` & `piper1-gpl` | Non-commercial / copy-left distribution risk | `validateOssModelList` |
+
+## Dynamic Client Packaging & CLI Opt-In
+
+- `node scripts/package-packs.mjs --public` writes `dist/server.json`, `dist/ai-clients.json`, and gitignored `game/public/generated/ai-clients.json` for Linux offline `.deb` / `AppImage` bundles.
+- `node src/cli.mjs forge --id <slug> --name "<Name>" --archetype workflow --workers-ai` enables the optional `$0` Cloudflare Workers AI `env.AI` binding cleanly.
