@@ -5,7 +5,7 @@ pronunciation: "ga-MAY-uh"
 tagline: "Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub."
 archetype: "custom"
 repo_owner: "Colorado-Startups"
-kit_version: "1.3.0"
+kit_version: "1.4.0"
 disclosure: "Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying."
 bundle_id_prefix: "org.coloradostartups"
 distribution:
@@ -16,19 +16,24 @@ asset_pipelines:
   oss_first: true
   models:
     - "blender-3d"
+    - "blender-mcp"
     - "blender-rigify"
-    - "comfyui-flux-schnell"
-    - "shap-e-mit"
+    - "gltf-transform"
+    - "meshoptimizer"
+    - "ktx2-basis"
+    - "comfyui-flux2-klein-4b"
+    - "material-maker"
+    - "comfyui-mochi-1"
     - "threejs-webgl"
+    - "pixijs-2d"
     - "godot-mcp"
-    - "bevy"
-    - "rive-oss-runtime"
     - "kokoro-webaudio"
   optional_paid_adapters:
     meshy3d: false
     rive_editor: false
     elevenlabs: false
     suno: false
+    bria_fibo2: false
 domain_tools:
   - "gameia_list_archetypes"
   - "gameia_validate_blueprint"

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.3.0.
+// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.4.0.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
+  DEFAULT_OSS_MODEL_IDS,
   OPTIONAL_PAID_ADAPTERS as REGISTRY_OPTIONAL_PAID_ADAPTERS,
   OSS_CREATIVE_STACK,
   getOssTool,
@@ -28,7 +29,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   tagline: 'Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub.',
   archetype: 'custom',
   repoOwner: 'Colorado-Startups',
-  kitVersion: '1.3.0',
+  kitVersion: '1.4.0',
   bundleIdPrefix: 'org.coloradostartups',
   disclosure:
     'Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying.',
@@ -39,23 +40,18 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   },
   assetPipelines: {
     ossFirst: true,
-    models: [
-      'blender-3d',
-      'blender-rigify',
-      'comfyui-flux-schnell',
-      'shap-e-mit',
-      'threejs-webgl',
-      'godot-mcp',
-      'bevy',
-      'rive-oss-runtime',
-      'kokoro-webaudio',
-    ],
+    models: [...DEFAULT_OSS_MODEL_IDS],
     optionalPaidAdapters: {
       meshy3d: false,
       riveEditor: false,
       elevenLabs: false,
       suno: false,
+      briaFibo2: false,
     },
+  },
+  workersAi: {
+    enabled: false,
+    binding: 'AI',
   },
   domainTools: [
     'gameia_list_archetypes',
@@ -67,13 +63,17 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
 
 const OSS_ORIGIN_LABELS = Object.freeze({
   'blender-3d': 'NL (Non-PRC)',
+  'blender-mcp': 'Global / Blender (Non-PRC)',
   'blender-rigify': 'NL (Non-PRC)',
-  'comfyui-flux-schnell': 'DE / OSS (Non-PRC)',
-  'shap-e-mit': 'US (Non-PRC)',
+  'gltf-transform': 'Global / MIT (Non-PRC)',
+  meshoptimizer: 'Global / MIT (Non-PRC)',
+  'ktx2-basis': 'Global / Apache-2.0 (Non-PRC)',
+  'comfyui-flux2-klein-4b': 'DE / Apache-2.0 (Non-PRC)',
+  'material-maker': 'FR / MIT (Non-PRC)',
+  'comfyui-mochi-1': 'US / Apache-2.0 (Non-PRC)',
   'threejs-webgl': 'US / Global (Non-PRC)',
+  'pixijs-2d': 'Global / MIT (Non-PRC)',
   'godot-mcp': 'Global (Non-PRC)',
-  bevy: 'Global (Non-PRC)',
-  'rive-oss-runtime': 'US (Non-PRC)',
   'kokoro-webaudio': 'Global (Non-PRC)',
 });
 
@@ -82,6 +82,7 @@ const PAID_ADAPTER_BILLING = Object.freeze({
   riveEditor: 'Optional SaaS seat',
   elevenLabs: 'Optional metered API',
   suno: 'Optional subscription',
+  briaFibo2: '2,000 free calls/mo with card ($0.04/call overage, <$2M cap)',
 });
 
 const OSS_DOMAIN_MAP = new Map(
@@ -195,6 +196,12 @@ const SNAKE_KEY_MAP = {
   optional_paid_adapters: 'optionalPaidAdapters',
   rive_editor: 'riveEditor',
   elevenlabs: 'elevenLabs',
+  bria_fibo2: 'briaFibo2',
+  workers_ai: 'workersAi',
+  text_model: 'textModel',
+  embedding_model: 'embeddingModel',
+  image_model: 'imageModel',
+  asr_model: 'asrModel',
   boss_audits: 'bossAudits',
   domain_tools: 'domainTools',
   ai_clients: 'aiClients',
@@ -285,7 +292,17 @@ export function forgeCharacterApp(input) {
   const cspCheck = assertStrictCspHtml(scaffold.engineFiles['game/public/index.html']);
   const stageGlb = buildMinimalGlb({ name: checked.blueprint.name });
   const glbCheck = validateGlbBuffer(stageGlb);
-  const storeAppFiles = scaffold.storeAppFiles;
+  const storeAppFiles = scaffold.storeAppFiles && Object.keys(scaffold.storeAppFiles).length > 0
+    ? {
+        ...scaffold.storeAppFiles,
+        [`app/src/${checked.blueprint.id}.glb`]: stageGlb,
+      }
+    : scaffold.storeAppFiles;
+  const engineFiles = {
+    ...scaffold.engineFiles,
+    'game/public/assets/character.glb': stageGlb,
+    [`game/public/${checked.blueprint.id}.glb`]: stageGlb,
+  };
   const blueprintYaml = generateBlueprintYaml(checked.blueprint);
 
   return {
@@ -293,13 +310,10 @@ export function forgeCharacterApp(input) {
     errors: [...cspCheck.errors, ...glbCheck.errors],
     blueprint: checked.blueprint,
     blueprintYaml,
-    engineFiles: {
-      ...scaffold.engineFiles,
-      'game/public/assets/character.glb': stageGlb,
-    },
+    engineFiles,
     storeAppFiles,
     metrics: {
-      engineFileCount: Object.keys(scaffold.engineFiles).length + 1,
+      engineFileCount: Object.keys(engineFiles).length,
       storeFileCount: Object.keys(storeAppFiles || {}).length,
       stageGlbBytes: stageGlb.length,
       ossPipelineCount: checked.blueprint.assetPipelines.models.length,
@@ -311,15 +325,32 @@ export function selfBootstrapGameia() {
   return forgeCharacterApp(GAMEIA_BLUEPRINT_INPUT);
 }
 
-export function writeFileMap(baseDir, fileMap) {
+export function writeFileMap(baseDir, fileMap, opts = {}) {
   const root = resolve(baseDir);
-  let count = 0;
-  for (const [relPath, content] of Object.entries(fileMap)) {
+  const preserveGlb = Boolean(opts?.preserveGlb);
+  const preservedPaths = new Set();
+  for (const [relPath] of Object.entries(fileMap)) {
     const absPath = resolve(root, relPath);
     const rel = relative(root, absPath);
     if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       throw new Error(`Refusing path escape outside ${root}: ${relPath}`);
     }
+    if (preserveGlb && relPath.endsWith('.glb') && existsSync(absPath)) {
+      const check = validateGlbBuffer(readFileSync(absPath));
+      if (!check.ok) {
+        throw new Error(
+          `Refusing to overwrite invalid or over-budget stage GLB at ${relPath}: ${check.errors.join('; ')}`,
+        );
+      }
+      preservedPaths.add(relPath);
+    }
+  }
+  let count = 0;
+  for (const [relPath, content] of Object.entries(fileMap)) {
+    if (preservedPaths.has(relPath)) {
+      continue;
+    }
+    const absPath = resolve(root, relPath);
     mkdirSync(dirname(absPath), { recursive: true });
     writeFileSync(absPath, content);
     count += 1;
@@ -355,7 +386,8 @@ export function writeForgedWorkspace(forged, opts = {}) {
   const storeDir = writeStore ? join(outRoot, `${forged.blueprint.id}-app`) : null;
   assertSafeWorkspaceTargets(engineDir, storeDir, `${forged.blueprint.id}-app`);
 
-  const engineWritten = writeFileMap(engineDir, forged.engineFiles);
-  const storeWritten = writeStore ? writeFileMap(storeDir, storeFiles) : 0;
+  const writeOpts = { preserveGlb: opts.overwriteGlb !== true };
+  const engineWritten = writeFileMap(engineDir, forged.engineFiles, writeOpts);
+  const storeWritten = writeStore ? writeFileMap(storeDir, storeFiles, writeOpts) : 0;
   return { outRoot, engineDir, storeDir, engineWritten, storeWritten };
 }

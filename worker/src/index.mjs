@@ -16,6 +16,10 @@ import {
   STARTER_ARCHETYPES,
   validateBlueprint,
 } from '@colorado-startups/character-kit/scaffold';
+import {
+  DEFAULT_OSS_MODEL_IDS,
+  OPTIONAL_PAID_ADAPTERS,
+} from '@colorado-startups/character-kit/registry';
 
 export const GAMEIA_QUEST_DEFINITIONS = Object.freeze([
   { id: 'connect_ai', title: 'Connect an AI desktop client', xp: 100 },
@@ -32,17 +36,7 @@ export const GAMEIA_BOSS_DEFINITIONS = Object.freeze([
   { id: 'oss_shield', title: 'Non-PRC Open-Weight Stack', shield: 'Licensing', category: 'licensing', xp: 100 },
 ]);
 
-const OSS_SUMMARY = Object.freeze([
-  'blender-3d',
-  'blender-rigify',
-  'comfyui-flux-schnell',
-  'shap-e-mit',
-  'threejs-webgl',
-  'godot-mcp',
-  'bevy',
-  'rive-oss-runtime',
-  'kokoro-webaudio',
-]);
+const OSS_SUMMARY = Object.freeze([...DEFAULT_OSS_MODEL_IDS]);
 
 export function createGameiaState() {
   const quests = createQuestEngine(GAMEIA_QUEST_DEFINITIONS, { demoMode: true });
@@ -73,7 +67,7 @@ export function createGameiaServerCardHandler(remoteUrl = 'https://gameia-demo.w
   const card = buildServerCard({
     name: 'io.github.Colorado-Startups/gameia',
     title: 'Gameia (ga-MAY-uh) Character App Factory',
-    description: 'Mother Gaia Character App Factory with 5 archetypes, 9 non-PRC OSS pipelines, and /mcp Worker.',
+    description: 'Mother Gaia app factory: 5 archetypes, 13 non-PRC OSS tools, opt-in Workers AI, and /mcp.',
     version: '0.1.0',
     remoteUrl,
   });
@@ -212,7 +206,7 @@ export function createWorkerHandler(opts = {}) {
     },
     {
       name: 'gameia_pipeline_status',
-      description: 'Reports enabled non-PRC open-weight pipelines and disabled optional paid BYO adapters.',
+      description: 'Reports enabled non-PRC open-weight pipelines, disabled optional paid BYO adapters, and opt-in cardless Workers AI status.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: {
         title: 'Pipeline Status',
@@ -224,12 +218,10 @@ export function createWorkerHandler(opts = {}) {
       handler: () => ({
         ossFirst: true,
         enabledOss: OSS_SUMMARY,
-        optionalPaidDefaults: {
-          meshy3d: false,
-          riveEditor: false,
-          elevenLabs: false,
-          suno: false,
-        },
+        workersAiOptIn: false,
+        optionalPaidDefaults: Object.fromEntries(
+          Object.keys(OPTIONAL_PAID_ADAPTERS).map((key) => [key, false]),
+        ),
       }),
     },
   ];

@@ -6,11 +6,11 @@ flowchart LR
     A["5 Starter Archetypes"]
     B["blueprints/<id>.yaml"]
   end
-  subgraph Core["2. @colorado-startups/character-kit v1.3.0"]
-    G["/game · Boss Audits · XP · GLB/CSP"]
-    S["/scaffold · Templates · Validator"]
-    R["/registry · OSS Stack · 14 AI Clients"]
-    W["/worker · Dual-Spec /mcp"]
+  subgraph Core["2. @colorado-startups/character-kit v1.4.0"]
+    G["/game · Triage Deck · Wax Seal Approval · GLB/CSP"]
+    S["/scaffold · Blender Export · Workers AI Opt-in"]
+    R["/registry · 13 OSS Tools · Workers AI · 14 AI Clients"]
+    W["/worker · Dual-Spec /mcp · Guarded AI Client"]
     P["/pack · 14 AI Client Bundles"]
   end
   subgraph Output["3. Forged Outputs"]

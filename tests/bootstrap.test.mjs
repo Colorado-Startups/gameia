@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -16,6 +16,7 @@ import {
   writeForgedWorkspace,
 } from '../src/forge.mjs';
 import { validateBlueprint } from '@colorado-startups/character-kit/scaffold';
+import { buildMinimalGlb } from '@colorado-startups/character-kit/game';
 
 test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC defaults', () => {
   const res = selfBootstrapGameia();
@@ -26,11 +27,29 @@ test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC
   assert.equal(res.blueprint.distribution.storePriceUsd, 99);
   assert.equal(res.blueprint.assetPipelines.ossFirst, true);
   assert.ok(res.engineFiles['game/public/assets/character.glb']);
+  assert.ok(res.engineFiles['game/public/gameia.glb']);
   assert.ok(res.engineFiles['blueprints/gameia.yaml'].includes('store_app: true'));
+  assert.ok(res.engineFiles['scripts/blender-export-glb.py'].includes('export_draco_mesh_compression_enable=False'));
   assert.ok(res.storeAppFiles['app/src-tauri/tauri.conf.json']);
+  assert.ok(res.storeAppFiles['app/src/gameia.glb']);
   assert.ok(res.storeAppFiles['package.json'].includes('"gameia-app"'));
-  assert.equal(OSS_PIPELINE_MATRIX.length, 9);
+  assert.equal(OSS_PIPELINE_MATRIX.length, 13);
+  assert.equal(OPTIONAL_PAID_ADAPTERS.length, 5);
   assert.ok(OPTIONAL_PAID_ADAPTERS.every((a) => a.defaultEnabled === false));
+
+  const aiForged = forgeCharacterApp({
+    id: 'ai-demo',
+    name: 'AI Demo',
+    tagline: 'Opt-in Workers AI character app.',
+    disclosure: 'AI Demo is an open-source AI agent character app.',
+    workersAi: { enabled: true },
+  });
+  assert.equal(aiForged.ok, true, aiForged.errors.join('; '));
+  const wranglerJson = JSON.parse(aiForged.engineFiles['worker/wrangler.jsonc']);
+  assert.equal(wranglerJson.ai?.binding, 'AI');
+  const aiYamlRoundTrip = validateBlueprint(parseBlueprintText(aiForged.blueprintYaml, 'ai-demo.yaml'));
+  assert.equal(aiYamlRoundTrip.ok, true, aiYamlRoundTrip.errors.join('; '));
+  assert.equal(aiYamlRoundTrip.blueprint.workersAi.enabled, true);
 });
 
 test('Gameia loadArchetypes preserves Starter labels and defaultTools and rejects excluded models', () => {
@@ -106,6 +125,24 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
     assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), false);
     assert.throws(() => writeFileMap(tmp, { '../escape.txt': 'nope' }), /Refusing path escape/);
 
+    // Re-forging preserves valid custom stage GLB exports and rejects invalid/over-budget GLBs untouched
+    const engineGlbPath = join(tmp, 'solforge', 'game', 'public', 'solforge.glb');
+    const storeGlbPath = join(tmp, 'solforge-app', 'app', 'src', 'solforge.glb');
+    const customGlb = Buffer.from(buildMinimalGlb({ name: 'Custom Blender Stage' }));
+    writeFileSync(engineGlbPath, customGlb);
+    writeFileSync(storeGlbPath, customGlb);
+    writeForgedWorkspace(forged, { outDir: tmp, withStore: true });
+    assert.deepEqual(readFileSync(engineGlbPath), customGlb);
+    assert.deepEqual(readFileSync(storeGlbPath), customGlb);
+
+    const badGlb = Buffer.from('NOT_A_VALID_GLB');
+    writeFileSync(engineGlbPath, badGlb);
+    assert.throws(
+      () => writeForgedWorkspace(forged, { outDir: tmp, withStore: true }),
+      /Refusing to overwrite invalid or over-budget stage GLB/,
+    );
+    assert.deepEqual(readFileSync(engineGlbPath), badGlb);
+
     // Generated blueprints/<id>.yaml (including flow objects & boss_audits) round-trips cleanly
     const yamlCheck = validateBlueprint(parseBlueprintText(forged.blueprintYaml, 'solforge.yaml'));
     assert.equal(yamlCheck.ok, true, yamlCheck.errors.join('; '));
@@ -138,7 +175,7 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
   }
 });
 
-test('Gameia docs and blueprint contain zero forbidden em dashes', () => {
+test('Gameia docs and blueprint contain zero forbidden em dashes or banned terms', () => {
   for (const rel of [
     '../README.md',
     '../blueprints/gameia.yaml',
@@ -149,5 +186,6 @@ test('Gameia docs and blueprint contain zero forbidden em dashes', () => {
   ]) {
     const content = readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.equal(content.includes('\u2014'), false, `${rel} contains em dash`);
+    assert.equal(new RegExp('\\b' + ['r', 'i', 't', 'u', 'a', 'l'].join('') + 's?\\b', 'i').test(content), false, `${rel} contains banned term`);
   }
 });

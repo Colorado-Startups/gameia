@@ -27,14 +27,18 @@ const BOSS_AUDITS = [
 ];
 
 const OSS_PIPELINES = [
-  'blender-3d (GPL-3.0 / Apache-2.0 MCP)',
+  'blender-3d (GPL-3.0)',
+  'blender-mcp (MIT / MCP)',
   'blender-rigify (GPL-3.0)',
-  'comfyui-flux-schnell (GPL-3.0 + Apache-2.0)',
-  'shap-e-mit (MIT)',
+  'gltf-transform (MIT)',
+  'meshoptimizer (MIT)',
+  'ktx2-basis (Apache-2.0)',
+  'comfyui-flux2-klein-4b (Apache-2.0)',
+  'material-maker (MIT)',
+  'comfyui-mochi-1 (Apache-2.0)',
   'threejs-webgl (MIT)',
+  'pixijs-2d (MIT)',
   'godot-mcp (MIT)',
-  'bevy (MIT / Apache-2.0)',
-  'rive-oss-runtime (MIT)',
   'kokoro-webaudio (Apache-2.0)',
 ];
 
@@ -43,6 +47,7 @@ const PAID_BYO_ADAPTERS = [
   { id: 'riveEditor', label: 'Rive Paid Editor (Optional seat · Off by default)' },
   { id: 'elevenLabs', label: 'ElevenLabs Voice (Optional API · Off by default)' },
   { id: 'suno', label: 'Suno Soundtrack (Optional SaaS · Off by default)' },
+  { id: 'briaFibo2', label: 'Bria Fibo 2.0 (2,000 free/mo w/ card · Off by default)' },
 ];
 
 const GLTF_MAGIC = 0x46546c67;

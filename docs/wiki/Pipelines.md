@@ -1,22 +1,22 @@
 # Non-PRC Open-Weight Pipelines
 
-Backed by [`@colorado-startups/character-kit/registry`](https://github.com/Colorado-Startups/character-kit) (`v1.3.0` `OSS_CREATIVE_STACK`, `OPTIONAL_PAID_ADAPTERS`, `getOssTool`, and `validateOssModelList`).
+Backed by [`@colorado-startups/character-kit/registry`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0` `OSS_CREATIVE_STACK`, `WORKERS_AI_REGISTRY`, `OPTIONAL_PAID_ADAPTERS`, `getOssTool`, and `validateOssModelList`).
 
-| Category | Chosen Tooling | License | Origin Check | Paid Optional Add-on (Default `false`) |
+| Category | Chosen Tooling | License | Origin Check | Opt-In / Paid Add-on (Default `false`) |
 |---|---|---|---|---|
-| 3D Modeling | Blender 3D + MCP | `GPL-3.0-or-later` / `Apache-2.0` | Netherlands (Non-PRC) | Meshy 3D (`meshy3d: false`) |
+| 3D Modeling & Export | `blender-3d`, `blender-mcp`, `gltf-transform`, `meshoptimizer`, `ktx2-basis`, `blender-export-glb.py` | `GPL-3.0-or-later` / `Apache-2.0` / `MIT` | Netherlands / Global (Non-PRC) | Meshy 3D (`meshy3d: false`) |
 | Rigging | Blender Rigify | `GPL-3.0-or-later` | Netherlands (Non-PRC) | None |
-| 2D Textures | ComfyUI + `FLUX.1 [schnell]` | `Apache-2.0` | Germany / Global | Hosted GPU SaaS |
-| Text to Mesh | `Shap-E` / Procedural GLB | `MIT` | United States | Meshy 3D (`meshy3d: false`) |
-| Web 3D Stage | Three.js + PlayCanvas | `MIT` | Global | None |
-| Game Engines | Godot + MCP, Bevy | `MIT` / `Apache-2.0` | Global | None |
-| Vector UI | OSS Rive Runtime | `MIT` | United States | Rive Paid Editor (`riveEditor: false`) |
-| Voice & SFX | Kokoro-82M + WebAudio | `Apache-2.0` | Global | ElevenLabs (`false`), Suno (`false`) |
+| 2D Textures & PBR | `comfyui-flux2-klein-4b`, `material-maker` | `Apache-2.0` / `MIT` | Germany / France | `briaFibo2: false` (`2,000` free calls/mo w/ card, `$0.04`/call overage, `<$2M` cap) |
+| Video & Cutscenes | `comfyui-mochi-1` | `Apache-2.0` | United States | `ltx-2.5` (`allowCommunityCapped: true`) |
+| Web 3D & 2D Stage | `threejs-webgl`, `pixijs-2d` | `MIT` | Global | None |
+| Game Engines | Godot + MCP (`godot-mcp`) | `MIT` | Global | None |
+| Voice & SFX | `kokoro-webaudio` + `createGameAudioBus` | `Apache-2.0` | Global | `fish-audio-drama-3`, `stable-audio-open`, `elevenLabs`, `suno` |
+| Edge Inference | Cloudflare Workers AI (`env.AI`) | Free Tier (`10,000` Neurons/day) | Cardless Cloudflare binding | Opt-in (`workersAi.enabled: false` default) |
 
-## Hard-Blocked Exclusions
+## Hard-Blocked Exclusions & Deferred PRC Weights
 
-| Model / Stack | Reason Excluded | Enforced By |
+| Model / Stack | Policy Status | Enforced By |
 |---|---|---|
-| `TRELLIS`, `UniRig`, `OmniGen2`, `Hunyuan3D`, `TripoSF` | PRC origin or MSRA/VAST NC terms | `validateOssModelList` / `validateBlueprint` |
-| `FLUX.1 [dev]` | Non-commercial weights license | `validateOssModelList` (`flux-1-dev`) |
-| `piper1-gpl` | GPL-3.0 copy-left risk for distribution | `validateOssModelList` (`piper1-gpl`) |
+| `23` PRC API/cloud domains (`PRC_BLOCKED_DOMAINS`) | Permanently hard-blocked (zero data egress) | `validateBlueprint` / `isBlockedPrcHost` |
+| PRC open-weight models (`qwen`, `hunyuan`, `wan`, `ming-image`, `deepseek`, etc.) | Held off / deferred by owner policy | `validateOssModelList` / `validateWorkersAiModelId` |
+| `FLUX.1 [dev]` & `piper1-gpl` | Non-commercial / copy-left distribution risk | `validateOssModelList` |
