@@ -14,6 +14,8 @@ import {
 } from '../game/public/stage-gl.mjs';
 import { listOssAdapters, planOssPipelineRun } from '../pipelines/oss/index.mjs';
 import { listOptionalPaidAdapters, planOptionalPaidRun } from '../pipelines/optional-paid/index.mjs';
+import { buildForgeCommands, loadDynamicClients, mountOnboardingWizard, WIZARD_STEPS } from '../game/public/wizard.mjs';
+import workerEntry from '../worker/src/index.mjs';
 
 function makeCustomGlb(gltfObj, binBytes = new Uint8Array(16)) {
   const jsonText = JSON.stringify(gltfObj);
@@ -39,6 +41,9 @@ test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors r
   const html = readFileSync(new URL('../game/public/index.html', import.meta.url), 'utf8');
   const csp = assertStrictCspHtml(html);
   assert.equal(csp.ok, true, csp.errors.join('; '));
+  const approveHtml = readFileSync(new URL('../game/public/approve.html', import.meta.url), 'utf8');
+  const approveCsp = assertStrictCspHtml(approveHtml);
+  assert.equal(approveCsp.ok, true, approveCsp.errors.join('; '));
   assert.equal(html.includes('gameia-512.png'), true);
 
   const publicFiles = readdirSync(new URL('../game/public', import.meta.url));
@@ -336,5 +341,136 @@ test('13 OSS adapters cost $0 and all 5 optional paid adapters stay disabled by 
     const optIn = planOptionalPaidRun(adapter.id, { enabled: true, byoKeyPresent: true });
     assert.equal(optIn.ok, true);
     assert.equal(optIn.dryRun, true);
+  }
+});
+
+test('5-step onboarding wizard loads dynamic clients, builds --workers-ai commands, and advances steps cleanly', async () => {
+  assert.equal(WIZARD_STEPS.length, 5);
+  const cmds = buildForgeCommands({ slug: 'My App!', name: 'My App', archetype: 'calendar', workersAi: true });
+  assert.ok(cmds.localCli.includes('--id my-app'));
+  assert.ok(cmds.localCli.includes('--archetype calendar'));
+  assert.ok(cmds.localCli.includes('--workers-ai'));
+  assert.equal(JSON.parse(cmds.wranglerJson).ai.binding, 'AI');
+
+  // Dynamic client loader tries /api/clients first, then ./generated/ai-clients.json, then cli fallback
+  const apiRes = await loadDynamicClients({ slug: 'solforge', name: 'Solforge', mcpUrl: 'https://example.com/mcp' }, async (u) => {
+    if (String(u).startsWith('./api/clients')) return { ok: true, json: async () => ({ count: 14, clients: [{ id: 'cursor', name: 'Cursor' }] }) };
+    return { ok: false };
+  });
+  assert.equal(apiRes.source, 'worker');
+  assert.equal(apiRes.clients[0].id, 'cursor');
+
+  const genRes = await loadDynamicClients({ slug: 'solforge', name: 'Solforge', mcpUrl: '' }, async (u) => {
+    if (String(u).startsWith('./api/clients')) return { ok: false };
+    return { ok: true, json: async () => ({ clients: [{ id: 'claude_desktop', name: 'Claude Desktop' }] }) };
+  });
+  assert.equal(genRes.source, 'generated');
+
+  function makeNode(tag) {
+    const node = {
+      tag,
+      children: [],
+      attrs: {},
+      listeners: {},
+      textContent: '',
+      value: '',
+      checked: false,
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener(ev, fn) { this.listeners[ev] = fn; },
+      append(...items) { this.children.push(...items); },
+      appendChild(item) { this.children.push(item); },
+      replaceChildren() { this.children = []; },
+      remove() {},
+    };
+    return node;
+  }
+  const panel = makeNode('article');
+  const mockDoc = {
+    getElementById: (id) => (id === 'wizardPanel' ? panel : null),
+    createElement: (tag) => makeNode(tag),
+    createTextNode: (t) => ({ textContent: t }),
+  };
+  const realFetch = async (u) => workerEntry.fetch(new Request(new URL(u, 'https://demo.example.com')), {}, {});
+  const wizard = await mountOnboardingWizard(mockDoc, { mode: 'sample', theme: 'light' }, {
+    origin: 'https://demo.example.com',
+    fetchFn: realFetch,
+  });
+  try {
+    assert.equal(wizard.getPrefs().stepIndex, 0);
+    const findByAttr = (root, key, val) => {
+      for (const child of root.children || []) {
+        if (child.attrs?.[key] === val) return child;
+        const nested = findByAttr(child, key, val);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const findByTag = (root, tag) => {
+      for (const child of root.children || []) {
+        if (child.tag === tag) return child;
+        const nested = findByTag(child, tag);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const codeBox = findByTag(panel, 'pre');
+    assert.ok(codeBox && !codeBox.textContent.includes('"remoteConfig":'), 'Step 1 must render usable recipe, not raw metadata');
+    const completeBtn = findByAttr(panel, 'id', 'wizardCompleteStep');
+    assert.ok(completeBtn);
+    completeBtn.listeners.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(wizard.getPrefs().stepIndex, 1);
+    assert.deepEqual(wizard.getPrefs().completedSteps, ['ai_client']);
+
+    // Step 5 displays Sample ($0) when stageState.mode === 'sample'
+    const step5Tab = findByAttr(panel, 'data-wizard-step', 'play_forge');
+    step5Tab.listeners.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(panel.children.some((n) => n.children?.some?.((c) => String(c.textContent).includes('Sample ($0)'))));
+
+    // Verify wizard.mjs has zero hardcoded client list and Tauri 2 IPC args match plugin commands
+    const wizardSrc = readFileSync(new URL('../game/public/wizard.mjs', import.meta.url), 'utf8');
+    assert.equal(wizardSrc.includes('claude_desktop'), false);
+    const ipcCalls = [];
+    const prevTauri = globalThis.__TAURI__;
+    globalThis.__TAURI__ = {
+      core: {
+        invoke: async (cmd, args) => {
+          ipcCalls.push([cmd, args]);
+          if (cmd === 'plugin:character-kit|state_load') return JSON.stringify({ slug: 'tauri-app', stepIndex: 2 });
+          return 'ok';
+        },
+      },
+    };
+    try {
+      const tauriWizard = await mountOnboardingWizard(mockDoc, { mode: 'sample', theme: 'light' }, {
+        origin: 'https://demo.example.com',
+        fetchFn: realFetch,
+      });
+      assert.equal(tauriWizard.getPrefs().slug, 'tauri-app');
+      assert.equal(ipcCalls[0][0], 'plugin:character-kit|state_load');
+      assert.equal(ipcCalls[0][1], undefined);
+
+      // Step 0 click Download Config with mocked Tauri save_download against real renderClientRecipe output
+      const step0Tab = findByAttr(panel, 'data-wizard-step', 'ai_client');
+      step0Tab.listeners.click();
+      await new Promise((r) => setTimeout(r, 10));
+      const dlBtn = findByAttr(panel, 'id', 'wizardDownloadBtn');
+      assert.ok(dlBtn);
+      dlBtn.listeners.click();
+      await new Promise((r) => setTimeout(r, 10));
+
+      const saveStateCall = ipcCalls.find(([c]) => c === 'plugin:character-kit|state_save');
+      assert.ok(saveStateCall && typeof saveStateCall[1]?.stateJson === 'string');
+      const downloadCall = ipcCalls.find(([c]) => c === 'plugin:character-kit|save_download');
+      assert.ok(downloadCall && downloadCall[1]?.name?.endsWith('-mcp.json') && Array.isArray(downloadCall[1]?.bytes));
+      const downloadedJson = new TextDecoder().decode(new Uint8Array(downloadCall[1].bytes));
+      assert.equal(downloadedJson.includes('"remoteConfig":'), false);
+      tauriWizard.dispose();
+    } finally {
+      globalThis.__TAURI__ = prevTauri;
+    }
+  } finally {
+    wizard.dispose();
   }
 });

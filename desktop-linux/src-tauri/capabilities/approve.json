@@ -1,0 +1,10 @@
+{
+  "identifier": "approve",
+  "description": "Isolated native approval window capability",
+  "windows": ["approve-*"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "character-kit:approve"
+  ]
+}

@@ -27,6 +27,7 @@ const CLI_OPTIONS = {
   out: { type: 'string' },
   'dry-run': { type: 'boolean', default: false },
   'engine-only': { type: 'boolean', default: false },
+  'workers-ai': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
 };
 
@@ -90,6 +91,7 @@ export function runCli(argv = process.argv.slice(2), io = { log: console.log, er
       disclosure: String(flags.disclosure || `${name} is an open-source AI agent character app. Verify actions before live runs.`),
       archetype: String(flags.archetype || 'workflow'),
       repoOwner: String(flags.owner || 'Colorado-Startups'),
+      ...(flags['workers-ai'] ? { workersAi: { enabled: true } } : {}),
     };
     const forged = forgeCharacterApp(input);
     if (!forged.ok) {
@@ -106,7 +108,7 @@ export function runCli(argv = process.argv.slice(2), io = { log: console.log, er
     return 0;
   }
 
-  io.log('Usage: gameia <archetypes|validate|bootstrap|forge> [--id slug] [--name Name] [--archetype workflow] [--out dir] [--dry-run] [--engine-only]');
+  io.log('Usage: gameia <archetypes|validate|bootstrap|forge> [--id slug] [--name Name] [--archetype workflow] [--workers-ai] [--out dir] [--dry-run] [--engine-only]');
   return cmd === 'help' ? 0 : 1;
 }
 
