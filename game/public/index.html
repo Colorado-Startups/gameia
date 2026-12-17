@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none';"
+    content="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';"
   />
   <title>Gameia (ga-MAY-uh) Mother Gaia Character App Factory</title>
   <link rel="stylesheet" href="./styles.css" />
@@ -26,14 +26,76 @@
       <button id="sampleToggle" class="btn btn-primary" type="button">Sample Mode: On ($0)</button>
       <button id="motionToggle" class="btn" type="button">Pause motion</button>
       <button id="muteToggle" class="btn" type="button">Mute audio</button>
+      <button id="audioCueBtn" class="btn" type="button">Play audio cue</button>
+      <button id="themeToggle" class="btn" type="button" aria-pressed="false">Theme: Light</button>
       <span id="xpPill" class="pill">Level 1 · 0 XP · 0/5 Boss Shields</span>
     </section>
 
     <section class="grid">
       <article class="panel stage-panel" aria-label="Mother Gaia 3D Stage">
-        <h2>Mother Gaia 3D Forge Stage</h2>
-        <canvas id="stageCanvas" width="480" height="240" aria-label="Interactive Mother Gaia 3D Forge orbital stage"></canvas>
-        <p id="stageMeta" class="muted">Asset: gameia.glb (WebGL/Three.js · &lt;= 25,000 tris budget · Free Linux + Store ready)</p>
+        <div class="panel-head">
+          <h2>Mother Gaia 3D Forge Stage</h2>
+          <button id="load3dBtn" class="btn btn-primary" type="button" aria-pressed="false">Load 3D Stage</button>
+        </div>
+        <div class="stage-viewport">
+          <canvas id="stageCanvas" width="480" height="240" aria-label="Interactive Mother Gaia 3D Forge orbital stage"></canvas>
+          <canvas id="stageGlCanvas" width="480" height="240" aria-label="WebGL PBR 3D Character Stage" hidden></canvas>
+        </div>
+
+        <div class="preset-group">
+          <span class="group-label">Lighting</span>
+          <div class="preset-row" role="group" aria-label="PBR Lighting Presets">
+            <button type="button" class="btn btn-sm" data-lighting-preset="studio" aria-pressed="true">Studio</button>
+            <button type="button" class="btn btn-sm" data-lighting-preset="dawn" aria-pressed="false">Dawn</button>
+            <button type="button" class="btn btn-sm" data-lighting-preset="forge" aria-pressed="false">Forge</button>
+          </div>
+          <span class="group-label">Camera</span>
+          <div class="preset-row" role="group" aria-label="Camera Presets">
+            <button type="button" class="btn btn-sm" data-camera-preset="hero" aria-pressed="true">Hero</button>
+            <button type="button" class="btn btn-sm" data-camera-preset="orbit" aria-pressed="false">Orbit</button>
+            <button type="button" class="btn btn-sm" data-camera-preset="inspect" aria-pressed="false">Inspect</button>
+          </div>
+        </div>
+
+        <div class="slider-grid">
+          <label for="cameraYaw">Orbit Yaw
+            <input id="cameraYaw" type="range" min="0" max="360" step="1" value="25" />
+            <output id="cameraYawValue" for="cameraYaw">25 deg</output>
+          </label>
+          <label for="cameraPitch">Pitch
+            <input id="cameraPitch" type="range" min="-45" max="60" step="1" value="12" />
+            <output id="cameraPitchValue" for="cameraPitch">12 deg</output>
+          </label>
+          <label for="cameraZoom">Zoom
+            <input id="cameraZoom" type="range" min="0.5" max="3" step="0.05" value="1" />
+            <output id="cameraZoomValue" for="cameraZoom">1.00x</output>
+          </label>
+        </div>
+
+        <div class="preset-group">
+          <span class="group-label">Archetype Preview</span>
+          <div class="preset-row" role="group" aria-label="Archetype Stage Switcher">
+            <button type="button" class="btn btn-sm" data-archetype-preview="directory" aria-pressed="false">Directory</button>
+            <button type="button" class="btn btn-sm" data-archetype-preview="calendar" aria-pressed="false">Calendar</button>
+            <button type="button" class="btn btn-sm" data-archetype-preview="community" aria-pressed="false">Community</button>
+            <button type="button" class="btn btn-sm" data-archetype-preview="workflow" aria-pressed="true">Workflow</button>
+            <button type="button" class="btn btn-sm" data-archetype-preview="custom" aria-pressed="false">Custom</button>
+          </div>
+        </div>
+
+        <p id="cameraStatus" class="muted">Lighting: studio | Camera: hero (25 deg, pitch 12 deg, 1.00x)</p>
+        <p id="archetypeStageNote" class="muted">Workflow preview ready: click Load 3D Stage to launch WebGL PBR or drop a Blender .glb below.</p>
+        <p id="stageMeta" class="muted">Click Load 3D Stage to inspect gameia.glb (&lt;= 25,000 tris budget, Free Linux + Store ready).</p>
+
+        <div id="glbInspector" class="inspector-box">
+          <div class="panel-head">
+            <strong>Live GLB Inspector</strong>
+            <label class="file-label" for="glbFileInput">Inspect local .glb
+              <input id="glbFileInput" type="file" accept=".glb" />
+            </label>
+          </div>
+          <p id="glbStats" class="muted">Budget: &lt;= 8 MiB · &lt;= 25,000 triangles · --no-draco required. Click Load 3D Stage or pick a .glb file.</p>
+        </div>
       </article>
 
       <article id="wizardPanel" class="panel" aria-label="5-Step Setup Wizard"></article>

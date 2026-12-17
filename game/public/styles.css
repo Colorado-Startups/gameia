@@ -6,9 +6,24 @@
   --emerald: #059669;
   --paper: #f8fafc;
   --card: #ffffff;
+  --soft: #eef2ff;
   --ink: #0f172a;
   --muted: #475569;
   --border: #cbd5e1;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #93c5fd;
+  --cobalt: #3b82f6;
+  --amber: #fbbf24;
+  --emerald: #34d399;
+  --paper: #020617;
+  --card: #0f172a;
+  --soft: #1e293b;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #334155;
 }
 
 * {
@@ -97,11 +112,108 @@ body {
   color: #ffffff;
 }
 
+.btn-sm {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.82rem;
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--cobalt);
+  box-shadow: inset 0 0 0 1px var(--cobalt);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.55rem;
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
+.stage-viewport {
+  position: relative;
+  margin-bottom: 0.55rem;
+}
+
+#stageCanvas,
+#stageGlCanvas {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #0b1437;
+  display: block;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.preset-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.45rem 0;
+}
+
+.group-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.slider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  font-size: 0.82rem;
+}
+
+.slider-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.inspector-box {
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.file-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cobalt);
+  cursor: pointer;
+}
+
+.file-label input[type="file"] {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  max-width: 210px;
+}
+
 .pill {
   margin-left: auto;
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  background: #e0e7ff;
+  background: var(--soft);
   color: var(--navy);
   font-weight: 700;
   font-size: 0.85rem;
@@ -125,15 +237,6 @@ body {
   margin: 0 0 0.65rem;
   font-size: 1.05rem;
   color: var(--navy);
-}
-
-#stageCanvas {
-  width: 100%;
-  height: auto;
-  border-radius: 8px;
-  background: #0b1437;
-  display: block;
-  margin-bottom: 0.55rem;
 }
 
 .chip-list,
