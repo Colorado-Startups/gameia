@@ -177,6 +177,53 @@ test('stage-gl inspects gameia.glb with computed normals, rejects Draco/oversize
 
   const big = new Uint8Array(MAX_GLB_BYTES + 4);
   assert.throws(() => inspectGlbArrayBuffer(big, 'huge.glb'), /exceeds/);
+
+  // Rejects KHR_mesh_quantization and non-FLOAT POSITION accessors
+  const quantGlb = makeCustomGlb({ asset: { version: '2.0' }, extensionsRequired: ['KHR_mesh_quantization'], meshes: [] });
+  assert.throws(() => inspectGlbArrayBuffer(quantGlb, 'quant.glb'), /quantized/);
+
+  const intPosBin = Buffer.alloc(40);
+  const intPosGlb = makeCustomGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 40 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 18 }, { buffer: 0, byteOffset: 18, byteLength: 3 }],
+    accessors: [
+      { bufferView: 0, componentType: 5122, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+  }, intPosBin);
+  assert.throws(() => inspectGlbArrayBuffer(intPosGlb, 'shortpos.glb'), /componentType/);
+
+  // Rejects non-TRIANGLES primitive mode (e.g., mode 5 TRIANGLE_STRIP)
+  const stripGlb = makeCustomGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 40 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 3 }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ mode: 5, attributes: { POSITION: 0 }, indices: 1 }] }],
+  }, triBin);
+  assert.throws(() => inspectGlbArrayBuffer(stripGlb, 'strip.glb'), /primitive mode 5/);
+
+  // Multi-primitive GLB flags previewTruncated cleanly
+  const multiBin = Buffer.from(triBin);
+  multiBin[38] = 2;
+  const multiGlb = makeCustomGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 40 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 3 }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }, { attributes: { POSITION: 0 }, indices: 1 }] }],
+  }, multiBin);
+  const multiReport = inspectGlbArrayBuffer(multiGlb, 'multi.glb');
+  assert.equal(multiReport.primitiveCount, 2);
+  assert.equal(multiReport.previewTruncated, true);
 });
 
 test('interactive camera, lighting, archetype, theme, and lazy loadStage controls update state cleanly', async () => {
@@ -230,6 +277,16 @@ test('interactive camera, lighting, archetype, theme, and lazy loadStage control
     assert.equal(stage.stageLoaded, true);
     assert.equal(loaded.report.triangles, 8);
     assert.ok(els.get('glbStats').textContent.includes('computed flat/vertex normals'));
+
+    // Rejects >8 MiB File input before arrayBuffer() is called
+    const hugeFileRes = await stage.loadStage({
+      size: MAX_GLB_BYTES + 1,
+      arrayBuffer() {
+        throw new Error('must not allocate huge local GLB');
+      },
+    }, 'huge.glb');
+    assert.equal(hugeFileRes.ok, false);
+    assert.ok(hugeFileRes.error.includes('8 MiB'));
 
     // Subsequent invalid GLB error resets stageLoaded cleanly and restores 2D fallback canvas
     const badLoad = await stage.loadStage(new Uint8Array([1, 2, 3]).buffer, 'broken.glb');

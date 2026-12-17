@@ -28,19 +28,16 @@ function toArrayBuffer(input) {
   throw new TypeError('Expected ArrayBuffer or TypedArray for GLB inspection');
 }
 
-function readAccessorBounds(gltf, accIdx, elemBytes, binStart, binLen) {
-  const acc = gltf.accessors?.[accIdx];
-  const bv = acc ? gltf.bufferViews?.[acc.bufferView] : null;
-  if (!acc || !bv || !Number.isInteger(acc.count) || acc.count < 0) {
-    throw new Error(`Invalid GLB accessor ${accIdx}`);
-  }
+function readAccessorBounds(gltf, accIdx, elemBytes, binStart, binLen, expectedComp, expectedType) {
+  const acc = gltf.accessors?.[accIdx], bv = acc ? gltf.bufferViews?.[acc.bufferView] : null;
+  if (!acc || !bv || !Number.isInteger(acc.count) || acc.count < 0) throw new Error(`Bad GLB accessor ${accIdx}`);
+  if (expectedComp !== undefined && acc.componentType !== expectedComp) throw new Error(`Bad GLB componentType ${acc.componentType} on accessor ${accIdx}`);
+  if (expectedType !== undefined && acc.type !== expectedType) throw new Error(`Bad GLB type ${acc.type} on accessor ${accIdx}`);
   const bvOff = bv.byteOffset ?? 0, accOff = acc.byteOffset ?? 0;
   const stride = typeof bv.byteStride === 'number' && bv.byteStride > 0 ? bv.byteStride : elemBytes;
-  if (bvOff < 0 || accOff < 0 || stride < elemBytes) throw new Error(`Invalid GLB bufferView bounds on accessor ${accIdx}`);
+  if (!Number.isInteger(bvOff) || !Number.isInteger(accOff) || !Number.isInteger(stride) || bvOff < 0 || accOff < 0 || stride < elemBytes) throw new Error(`Bad GLB bounds on ${accIdx}`);
   const needed = acc.count === 0 ? 0 : accOff + (acc.count - 1) * stride + elemBytes;
-  if (bvOff + needed > binLen || (typeof bv.byteLength === 'number' && needed > bv.byteLength)) {
-    throw new Error(`GLB accessor ${accIdx} exceeds binary chunk bounds`);
-  }
+  if (bvOff + needed > binLen || (typeof bv.byteLength === 'number' && needed > bv.byteLength)) throw new Error(`GLB accessor ${accIdx} exceeds binary chunk`);
   return { acc, stride, offset: binStart + bvOff + accOff };
 }
 
@@ -77,11 +74,9 @@ export function inspectGlbArrayBuffer(rawInput, name = 'gameia.glb') {
   if (view.getUint32(16, true) !== JSON_CHUNK || 20 + jsonLen > totalLen) throw new Error('Missing or truncated GLB JSON chunk');
   const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, jsonLen)));
   const exts = [...(gltf.extensionsUsed ?? []), ...(gltf.extensionsRequired ?? [])];
-  if (exts.includes('EXT_mesh_draco_compression') || exts.includes('KHR_draco_mesh_compression')) {
-    throw new Error('Draco-compressed GLB is rejected; re-export with --no-draco');
-  }
-  for (const buf of gltf.buffers ?? []) if (buf?.uri) throw new Error('External GLB buffer URI rejected');
-  for (const img of gltf.images ?? []) if (img?.uri) throw new Error('External GLB image URI rejected');
+  if (exts.some((e) => e === 'EXT_mesh_draco_compression' || e === 'KHR_draco_mesh_compression' || e === 'KHR_mesh_quantization')) throw new Error('Draco or quantized GLB rejected; use --no-draco');
+  for (const b of gltf.buffers ?? []) if (b?.uri) throw new Error('External GLB buffer URI rejected');
+  for (const im of gltf.images ?? []) if (im?.uri) throw new Error('External GLB image URI rejected');
 
   let binStart = 0, binLen = 0, offset = 20 + jsonLen;
   while (offset + 8 <= totalLen) {
@@ -91,12 +86,13 @@ export function inspectGlbArrayBuffer(rawInput, name = 'gameia.glb') {
   }
   if (binLen <= 0 || binStart + binLen > buffer.byteLength) throw new Error('Missing GLB binary chunk');
 
-  let triangles = 0;
+  let triangles = 0, primitiveCount = 0;
   for (const mesh of gltf.meshes ?? []) {
     for (const p of mesh.primitives ?? []) {
-      if (p?.extensions?.KHR_draco_mesh_compression || p?.extensions?.EXT_mesh_draco_compression) {
-        throw new Error('Draco-compressed GLB primitive rejected; re-export with --no-draco');
-      }
+      primitiveCount += 1;
+      if (p?.extensions?.KHR_draco_mesh_compression || p?.extensions?.EXT_mesh_draco_compression) throw new Error('Draco GLB primitive rejected; use --no-draco');
+      const mode = p.mode ?? 4;
+      if (mode !== 4) throw new Error(`Unsupported GLB primitive mode ${mode}; export TRIANGLES (mode 4)`);
       if (typeof p?.indices === 'number') triangles += Math.floor((gltf.accessors?.[p.indices]?.count ?? 0) / 3);
       else if (typeof p?.attributes?.POSITION === 'number') triangles += Math.floor((gltf.accessors?.[p.attributes.POSITION]?.count ?? 0) / 3);
     }
@@ -105,11 +101,10 @@ export function inspectGlbArrayBuffer(rawInput, name = 'gameia.glb') {
 
   const prim = gltf.meshes?.[0]?.primitives?.[0];
   const posIdx = prim?.attributes?.POSITION;
-  if (typeof posIdx !== 'number') throw new Error('Primary GLB primitive missing POSITION attribute');
-  const posInfo = readAccessorBounds(gltf, posIdx, 12, binStart, binLen);
+  if (typeof posIdx !== 'number') throw new Error('Primary GLB primitive missing POSITION');
+  const posInfo = readAccessorBounds(gltf, posIdx, 12, binStart, binLen, 5126, 'VEC3');
   if (posInfo.acc.count <= 0) throw new Error('GLB POSITION accessor is empty');
-  const positionsFloat32 = new Float32Array(posInfo.acc.count * 3);
-  const vertices = [];
+  const positionsFloat32 = new Float32Array(posInfo.acc.count * 3), vertices = [];
   for (let i = 0; i < posInfo.acc.count; i += 1) {
     const b = posInfo.offset + i * posInfo.stride;
     const x = view.getFloat32(b, true), y = view.getFloat32(b + 4, true), z = view.getFloat32(b + 8, true);
@@ -120,8 +115,7 @@ export function inspectGlbArrayBuffer(rawInput, name = 'gameia.glb') {
   let indices;
   const edges = [];
   if (typeof prim.indices === 'number') {
-    const idxAccRaw = gltf.accessors?.[prim.indices];
-    const ct = idxAccRaw?.componentType;
+    const ct = gltf.accessors?.[prim.indices]?.componentType;
     const eb = ct === 5121 ? 1 : ct === 5123 ? 2 : ct === 5125 ? 4 : 0;
     if (!eb) throw new Error(`Unsupported GLB index componentType ${ct}`);
     const idxInfo = readAccessorBounds(gltf, prim.indices, eb, binStart, binLen);
@@ -139,26 +133,26 @@ export function inspectGlbArrayBuffer(rawInput, name = 'gameia.glb') {
   for (let i = 0; i + 2 < indices.length; i += 3) edges.push([indices[i], indices[i + 1]], [indices[i + 1], indices[i + 2]], [indices[i + 2], indices[i]]);
 
   const normIdx = prim?.attributes?.NORMAL;
-  const hasEmbeddedNormals = typeof normIdx === 'number' && gltf.accessors?.[normIdx]?.count === posInfo.acc.count;
+  const hasEmbeddedNormals = typeof normIdx === 'number';
   let normalsFloat32;
   if (hasEmbeddedNormals) {
-    const nInfo = readAccessorBounds(gltf, normIdx, 12, binStart, binLen);
+    const nInfo = readAccessorBounds(gltf, normIdx, 12, binStart, binLen, 5126, 'VEC3');
+    if (nInfo.acc.count !== posInfo.acc.count) throw new Error('GLB NORMAL accessor count mismatch');
     normalsFloat32 = new Float32Array(nInfo.acc.count * 3);
     for (let i = 0; i < nInfo.acc.count; i += 1) {
       const b = nInfo.offset + i * nInfo.stride;
-      normalsFloat32[i * 3] = view.getFloat32(b, true);
-      normalsFloat32[i * 3 + 1] = view.getFloat32(b + 4, true);
-      normalsFloat32[i * 3 + 2] = view.getFloat32(b + 8, true);
+      normalsFloat32[i * 3] = view.getFloat32(b, true); normalsFloat32[i * 3 + 1] = view.getFloat32(b + 4, true); normalsFloat32[i * 3 + 2] = view.getFloat32(b + 8, true);
     }
   } else {
     normalsFloat32 = computeVertexNormals(positionsFloat32, indices);
   }
 
+  const meshCount = (gltf.meshes ?? []).length;
   return {
     ok: true, name, byteLength: buffer.byteLength, withinByteBudget: true, triangles, withinTriangleBudget: true,
-    vertexCount: posInfo.acc.count, meshCount: (gltf.meshes ?? []).length, materialCount: (gltf.materials ?? []).length,
-    nodeCount: (gltf.nodes ?? []).length, hasEmbeddedNormals, computedNormals: !hasEmbeddedNormals,
-    vertices, edges, positionsFloat32, normalsFloat32, indices,
+    vertexCount: posInfo.acc.count, meshCount, primitiveCount, previewTruncated: meshCount > 1 || primitiveCount > 1,
+    materialCount: (gltf.materials ?? []).length, nodeCount: (gltf.nodes ?? []).length,
+    hasEmbeddedNormals, computedNormals: !hasEmbeddedNormals, vertices, edges, positionsFloat32, normalsFloat32, indices,
   };
 }
 
@@ -180,10 +174,7 @@ export function mountPbrStage(canvas, initialMesh, initialOptions = {}) {
   const program = vs && fs ? gl.createProgram() : null;
   if (!program) { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); return { ok: false, fallback: '2d', reason: 'shader_compile_failed' }; }
   gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
-    return { ok: false, fallback: '2d', reason: 'shader_link_failed' };
-  }
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl.deleteProgram(program); gl.deleteShader(vs); gl.deleteShader(fs); return { ok: false, fallback: '2d', reason: 'shader_link_failed' }; }
 
   const posBuf = gl.createBuffer(), normBuf = gl.createBuffer(), idxBuf = gl.createBuffer();
   let drawCount = 0, idxType = gl.UNSIGNED_SHORT, disposed = false;
@@ -225,12 +216,8 @@ export function mountPbrStage(canvas, initialMesh, initialOptions = {}) {
   render(initialOptions);
   return {
     ok: true, renderMode: 'webgl',
-    update(nextOpts) { render(nextOpts); },
-    setMesh(nextMesh, nextOpts) { uploadMesh(nextMesh); render(nextOpts); },
-    dispose() {
-      if (disposed) return; disposed = true;
-      gl.deleteBuffer(posBuf); gl.deleteBuffer(normBuf); gl.deleteBuffer(idxBuf);
-      gl.deleteProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
-    },
+    update(o) { render(o); },
+    setMesh(m, o) { uploadMesh(m); render(o); },
+    dispose() { if (disposed) return; disposed = true; gl.deleteBuffer(posBuf); gl.deleteBuffer(normBuf); gl.deleteBuffer(idxBuf); gl.deleteProgram(program); gl.deleteShader(vs); gl.deleteShader(fs); },
   };
 }
