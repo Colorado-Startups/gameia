@@ -62,9 +62,9 @@ test('game/public/assets/gameia.glb passes GLB magic and <=25,000 triangle budge
   assert.equal(check.ok, true, check.errors.join('; '));
 });
 
-test('9 OSS adapters cost $0 and all 4 optional paid adapters stay disabled by default', () => {
+test('13 OSS adapters cost $0 and all 5 optional paid adapters stay disabled by default', () => {
   const oss = listOssAdapters();
-  assert.equal(oss.length, 9);
+  assert.equal(oss.length, 13);
   for (const item of oss) {
     assert.notEqual(item.origin, 'CN');
     const plan = planOssPipelineRun(item.id, { slug: 'gameia' });
@@ -72,8 +72,15 @@ test('9 OSS adapters cost $0 and all 4 optional paid adapters stay disabled by d
     assert.equal(plan.costUsd, 0);
   }
 
+  for (const cappedId of ['ltx-2.5', 'fish-audio-drama-3', 'stable-audio-open']) {
+    const blockedCap = planOssPipelineRun(cappedId, { slug: 'gameia' });
+    assert.equal(blockedCap.ok, false);
+    const allowedCap = planOssPipelineRun(cappedId, { slug: 'gameia', allowCommunityCapped: true });
+    assert.equal(allowedCap.ok, true);
+  }
+
   const paid = listOptionalPaidAdapters();
-  assert.equal(paid.length, 4);
+  assert.equal(paid.length, 5);
   for (const adapter of paid) {
     assert.equal(adapter.defaultEnabled, false);
     const blocked = planOptionalPaidRun(adapter.id);

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.3.0.
+// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.4.0.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
+  DEFAULT_OSS_MODEL_IDS,
   OPTIONAL_PAID_ADAPTERS as REGISTRY_OPTIONAL_PAID_ADAPTERS,
   OSS_CREATIVE_STACK,
   getOssTool,
@@ -28,7 +29,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   tagline: 'Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub.',
   archetype: 'custom',
   repoOwner: 'Colorado-Startups',
-  kitVersion: '1.3.0',
+  kitVersion: '1.4.0',
   bundleIdPrefix: 'org.coloradostartups',
   disclosure:
     'Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying.',
@@ -39,23 +40,18 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   },
   assetPipelines: {
     ossFirst: true,
-    models: [
-      'blender-3d',
-      'blender-rigify',
-      'comfyui-flux-schnell',
-      'shap-e-mit',
-      'threejs-webgl',
-      'godot-mcp',
-      'bevy',
-      'rive-oss-runtime',
-      'kokoro-webaudio',
-    ],
+    models: [...DEFAULT_OSS_MODEL_IDS],
     optionalPaidAdapters: {
       meshy3d: false,
       riveEditor: false,
       elevenLabs: false,
       suno: false,
+      briaFibo2: false,
     },
+  },
+  workersAi: {
+    enabled: false,
+    binding: 'AI',
   },
   domainTools: [
     'gameia_list_archetypes',
@@ -67,13 +63,17 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
 
 const OSS_ORIGIN_LABELS = Object.freeze({
   'blender-3d': 'NL (Non-PRC)',
+  'blender-mcp': 'Global / Blender (Non-PRC)',
   'blender-rigify': 'NL (Non-PRC)',
-  'comfyui-flux-schnell': 'DE / OSS (Non-PRC)',
-  'shap-e-mit': 'US (Non-PRC)',
+  'gltf-transform': 'Global / MIT (Non-PRC)',
+  meshoptimizer: 'Global / MIT (Non-PRC)',
+  'ktx2-basis': 'Global / Apache-2.0 (Non-PRC)',
+  'comfyui-flux2-klein-4b': 'DE / Apache-2.0 (Non-PRC)',
+  'material-maker': 'FR / MIT (Non-PRC)',
+  'comfyui-mochi-1': 'US / Apache-2.0 (Non-PRC)',
   'threejs-webgl': 'US / Global (Non-PRC)',
+  'pixijs-2d': 'Global / MIT (Non-PRC)',
   'godot-mcp': 'Global (Non-PRC)',
-  bevy: 'Global (Non-PRC)',
-  'rive-oss-runtime': 'US (Non-PRC)',
   'kokoro-webaudio': 'Global (Non-PRC)',
 });
 
@@ -82,6 +82,7 @@ const PAID_ADAPTER_BILLING = Object.freeze({
   riveEditor: 'Optional SaaS seat',
   elevenLabs: 'Optional metered API',
   suno: 'Optional subscription',
+  briaFibo2: '2,000 free calls/mo with card ($0.04/call overage, <$2M cap)',
 });
 
 const OSS_DOMAIN_MAP = new Map(
@@ -195,6 +196,12 @@ const SNAKE_KEY_MAP = {
   optional_paid_adapters: 'optionalPaidAdapters',
   rive_editor: 'riveEditor',
   elevenlabs: 'elevenLabs',
+  bria_fibo2: 'briaFibo2',
+  workers_ai: 'workersAi',
+  text_model: 'textModel',
+  embedding_model: 'embeddingModel',
+  image_model: 'imageModel',
+  asr_model: 'asrModel',
   boss_audits: 'bossAudits',
   domain_tools: 'domainTools',
   ai_clients: 'aiClients',

@@ -8,7 +8,7 @@ const PAID_ADAPTER_DEFS = Object.freeze({
     id: 'meshy3d',
     label: 'Meshy 3D (BYO API Key)',
     defaultEnabled: false,
-    replaces: 'shap-e-mit',
+    replaces: 'blender-3d',
   },
   riveEditor: {
     id: 'riveEditor',
@@ -27,6 +27,12 @@ const PAID_ADAPTER_DEFS = Object.freeze({
     label: 'Suno Music Generation (BYO Subscription)',
     defaultEnabled: false,
     replaces: 'kokoro-webaudio',
+  },
+  briaFibo2: {
+    id: 'briaFibo2',
+    label: 'Bria Fibo 2.0 (2,000 free calls/mo with card, $0.04/call overage, <$2M cap)',
+    defaultEnabled: false,
+    replaces: 'comfyui-flux2-klein-4b',
   },
 });
 
