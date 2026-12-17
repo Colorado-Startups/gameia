@@ -228,4 +228,73 @@ test('Worker serves /health, /api/health, /api/clients, SSRF-guarded /api/verify
   const redirJson = await redirProbe.json();
   assert.equal(redirJson.ok, false);
   assert.equal(redirJson.error, 'redirect_blocked');
+
+  // Edge query params on /api/clients never throw HTTP 500
+  for (const edgeQs of [
+    'slug=---&name=%20%20',
+    'slug=' + 'a'.repeat(90) + '&name=hi%0Athere',
+    'mcpUrl=' + encodeURIComponent('https://example.com/mcp?x=1'),
+  ]) {
+    const edgeRes = await workerEntry.fetch(new Request(`https://gameia-test.workers.dev/api/clients?${edgeQs}`), {}, {});
+    assert.equal(edgeRes.status, 200, `Edge query failed: ${edgeQs}`);
+    const edgeJson = await edgeRes.json();
+    assert.equal(edgeJson.count, 14);
+  }
+
+  // Method enforcement (405), IPv6/.internal SSRF blocks, SSE parsing, >4096 body cap (413), >65536 response cap, and 429 rate limit
+  const badMethod = await handler(new Request('https://gameia-test.workers.dev/api/clients', { method: 'POST' }));
+  assert.equal(badMethod.status, 405);
+  for (const badHost of ['https://[::1]/mcp', 'https://metadata.google.internal/mcp']) {
+    const r = await handler(new Request('https://gameia-test.workers.dev/api/verify-mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mcpUrl: badHost }),
+    }));
+    assert.equal(r.status, 400);
+  }
+
+  const sseHandler = createWorkerHandler({
+    verifyFetch: async (url) => {
+      if (String(url).includes('huge')) {
+        return new Response(new Uint8Array(70_000), { status: 200 });
+      }
+      return new Response(
+        'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","serverInfo":{"name":"sse-mcp"}}}\n\n',
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      );
+    },
+  });
+  const sseRes = await sseHandler(new Request('https://gameia-test.workers.dev/api/verify-mcp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mcpUrl: 'https://sse.example.com/mcp' }),
+  }));
+  const sseJson = await sseRes.json();
+  assert.equal(sseJson.ok, true);
+  assert.equal(sseJson.serverInfo.name, 'sse-mcp');
+
+  const hugeResp = await sseHandler(new Request('https://gameia-test.workers.dev/api/verify-mcp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mcpUrl: 'https://huge.example.com/mcp' }),
+  }));
+  assert.equal((await hugeResp.json()).error, 'response_too_large');
+
+  const bigReq = await sseHandler(new Request('https://gameia-test.workers.dev/api/verify-mcp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mcpUrl: 'https://public.example.com/mcp', pad: 'x'.repeat(5000) }),
+  }));
+  assert.equal(bigReq.status, 413);
+
+  let got429 = false;
+  for (let i = 0; i < 16; i += 1) {
+    const r = await sseHandler(new Request('https://gameia-test.workers.dev/api/verify-mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9' },
+      body: JSON.stringify({ mcpUrl: 'https://sse.example.com/mcp' }),
+    }));
+    if (r.status === 429) got429 = true;
+  }
+  assert.equal(got429, true);
 });

@@ -130,6 +130,45 @@ async function readResponseTextCapped(response, maxBytes) {
   return new TextDecoder().decode(merged);
 }
 
+function sanitizeSlugParam(rawSlug) {
+  const clean = String(rawSlug || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/^-+/, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+  return clean || 'gameia';
+}
+
+function sanitizeNameParam(rawName) {
+  const stripped = String(rawName || '').replace(/[\u0000-\u001f\u007f]/g, ' ');
+  const wellFormed = typeof stripped.toWellFormed === 'function' ? stripped.toWellFormed() : stripped;
+  const trimmed = Array.from(wellFormed.trim()).slice(0, 64).join('').trim();
+  return trimmed || 'Gameia';
+}
+
+function parseRpcPayloadText(probeRes, rawText) {
+  const contentType = String(probeRes.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/event-stream')) {
+    const lines = rawText.split(/\r?\n/);
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      const line = lines[i].trim();
+      if (!line.startsWith('data:')) continue;
+      const candidate = line.slice(5).trim();
+      if (!candidate || candidate === '[DONE]') continue;
+      try {
+        return JSON.parse(candidate);
+      } catch { /* try previous event line */ }
+    }
+    return null;
+  }
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+}
+
 export function createGameiaServerCardHandler(remoteUrl = DEFAULT_REMOTE_URL) {
   const card = buildServerCard({
     name: 'io.github.Colorado-Startups/gameia',
@@ -151,8 +190,7 @@ export function createWorkerHandler(opts = {}) {
     if (opts.serverCardHandler) return opts.serverCardHandler;
     const reqUrl = new URL(request.url);
     const resolvedUrl =
-      opts.remoteUrl ||
-      runtimeCtx?.env?.MCP_REMOTE_URL ||
+      String(opts.remoteUrl || runtimeCtx?.env?.MCP_REMOTE_URL || '').trim() ||
       (reqUrl.protocol === 'https:' ? `${reqUrl.origin}/mcp` : DEFAULT_REMOTE_URL);
     if (cardHandlers.has(resolvedUrl)) return cardHandlers.get(resolvedUrl);
     if (cardHandlers.size >= 32) cardHandlers.clear();
@@ -330,17 +368,21 @@ export function createWorkerHandler(opts = {}) {
       if (request.method !== 'GET') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
       }
-      const rawSlug = url.searchParams.get('slug') || 'gameia';
-      const slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'gameia';
-      const name = String(url.searchParams.get('name') || 'Gameia').slice(0, 64);
+      const slug = sanitizeSlugParam(url.searchParams.get('slug'));
+      const name = sanitizeNameParam(url.searchParams.get('name'));
       const rawMcp = url.searchParams.get('mcpUrl');
       const fallbackUrl =
-        opts.remoteUrl ||
-        runtimeCtx?.env?.MCP_REMOTE_URL ||
+        String(opts.remoteUrl || runtimeCtx?.env?.MCP_REMOTE_URL || '').trim() ||
         (url.protocol === 'https:' ? `${url.origin}/mcp` : DEFAULT_REMOTE_URL);
       const checkedMcp = rawMcp ? validatePublicMcpUrl(rawMcp) : { ok: true, url: fallbackUrl };
-      const mcpUrl = checkedMcp.ok ? checkedMcp.url : fallbackUrl;
-      const clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
+      let mcpUrl = checkedMcp.ok ? checkedMcp.url : fallbackUrl;
+      let clients;
+      try {
+        clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
+      } catch {
+        mcpUrl = fallbackUrl;
+        clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
+      }
       return jsonResponse({ ok: true, mcpUrl, count: clients.length, clients }, 200, {
         'cache-control': 'no-store',
       });
@@ -388,14 +430,13 @@ export function createWorkerHandler(opts = {}) {
           }),
         });
         if (probeRes.status >= 300 && probeRes.status < 400) {
+          await probeRes.body?.cancel?.().catch(() => {});
           return jsonResponse({ ok: false, error: 'redirect_blocked', status: probeRes.status }, 200);
         }
         const rawText = await readResponseTextCapped(probeRes, VERIFY_MAX_RESPONSE_BYTES);
         if (rawText === null) return jsonResponse({ ok: false, error: 'response_too_large' }, 200);
-        let rpc = {};
-        try {
-          rpc = JSON.parse(rawText);
-        } catch {
+        const rpc = parseRpcPayloadText(probeRes, rawText);
+        if (!rpc || typeof rpc !== 'object') {
           return jsonResponse({ ok: false, error: 'non_json_response', status: probeRes.status }, 200);
         }
         return jsonResponse({

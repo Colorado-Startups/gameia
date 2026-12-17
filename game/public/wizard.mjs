@@ -123,8 +123,9 @@ export async function mountOnboardingWizard(doc, stageState = null, opts = {}) {
   if (!panel) return null;
   const fetchFn = opts.fetchFn ?? globalThis.fetch?.bind(globalThis);
   const origin = opts.origin || globalThis.location?.origin || FALLBACK_ORIGIN;
+  const defaultMcpUrl = `${origin.startsWith('https://') ? origin : FALLBACK_ORIGIN}/mcp`;
   const prefs = await loadWizardPrefs();
-  if (!prefs.mcpUrl) prefs.mcpUrl = `${origin.startsWith('http') ? origin : FALLBACK_ORIGIN}/mcp`;
+  if (!prefs.mcpUrl) prefs.mcpUrl = defaultMcpUrl;
 
   let clientData = await loadDynamicClients(prefs, fetchFn);
   if (!prefs.clientId && clientData.clients.length > 0) prefs.clientId = clientData.clients[0].id;
@@ -166,18 +167,19 @@ export async function mountOnboardingWizard(doc, stageState = null, opts = {}) {
     verifyStatus = `Checking ${target}...`;
     render();
     try {
-      const sameOrigin = parsed.origin === origin && parsed.pathname === '/mcp' && origin.startsWith('http');
+      const sameOrigin = parsed.origin === origin && parsed.pathname === '/mcp' && origin.startsWith('https://');
       const rpc = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gameia-wizard', version: '0.1.0' } } };
       const res = sameOrigin
         ? await fetchFn('./mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(rpc) })
         : await fetchFn('./api/verify-mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mcpUrl: target }) });
       const json = await res.json();
+      const errMsg = typeof json?.error === 'string' ? json.error : json?.error?.message;
       if (sameOrigin && json?.result?.serverInfo) {
         verifyStatus = `Verified /mcp: ${json.result.serverInfo.name} v${json.result.serverInfo.version || '0.1.0'}`;
       } else if (!sameOrigin && json?.ok) {
         verifyStatus = `Verified remote /mcp (HTTP ${json.status}): ${json.serverInfo?.name || 'ok'} (${json.protocolVersion || 'MCP'})`;
       } else {
-        verifyStatus = `Check failed: ${json?.error || `HTTP ${res.status}`}`;
+        verifyStatus = `Check failed: ${errMsg || `HTTP ${res.status}`}`;
       }
     } catch (err) { verifyStatus = `Verify error: ${String(err)}`; }
     await saveWizardPrefs(prefs);
@@ -206,13 +208,13 @@ export async function mountOnboardingWizard(doc, stageState = null, opts = {}) {
       if (clientData.clients.length > 0) {
         const select = el(doc, 'select', { id: 'wizardClientSelect', className: 'wizard-input', 'aria-label': 'AI Client' });
         for (const c of clientData.clients) {
-          const opt = el(doc, 'option', { value: c.id }, `${c.name} (${c.transport || 'mcp'})`);
+          const opt = el(doc, 'option', { value: c.id }, `${c.name} (${c.configFormat || c.transport || 'mcp'})`);
           if (c.id === prefs.clientId) opt.selected = true;
           select.appendChild(opt);
         }
         select.addEventListener('change', () => { prefs.clientId = select.value; saveAndRender(); });
         const sel = clientData.clients.find((c) => c.id === prefs.clientId) || clientData.clients[0];
-        const snippet = sel.content || sel.cliCommand || JSON.stringify(sel, null, 2);
+        const snippet = sel.remoteConfig || sel.remoteCli || sel.content || sel.cliCommand || JSON.stringify(sel, null, 2);
         const actions = el(doc, 'div', { className: 'preset-row' });
         const copyBtn = el(doc, 'button', { type: 'button', className: 'btn btn-sm' }, 'Copy Snippet');
         copyBtn.addEventListener('click', () => globalThis.navigator?.clipboard?.writeText(snippet).catch(() => {}));
@@ -260,7 +262,8 @@ export async function mountOnboardingWizard(doc, stageState = null, opts = {}) {
       row.append(urlIn, verifyBtn);
       body.append(row, el(doc, 'p', { className: 'muted', id: 'wizardVerifyStatus' }, verifyStatus));
     } else {
-      const xp = stageState ? `Mode: ${stageState.sampleMode ? 'Sample ($0)' : 'Live'} · Theme: ${stageState.theme}` : 'Sample mode ($0) ready';
+      const isSample = stageState ? (stageState.sampleMode ?? stageState.mode === 'sample') : true;
+      const xp = stageState ? `Mode: ${isSample ? 'Sample ($0)' : 'Live'} · Theme: ${stageState.theme}` : 'Sample mode ($0) ready';
       body.append(el(doc, 'p', { className: 'muted' }, `${xp}. Apache-2.0 engine + Store companion blueprint ready.`), el(doc, 'p', { className: 'muted' }, 'Native desktop builds use Wax Seal SHA-256 verification before approvals.'));
     }
 
@@ -272,7 +275,7 @@ export async function mountOnboardingWizard(doc, stageState = null, opts = {}) {
       saveAndRender();
     });
     const resetBtn = el(doc, 'button', { type: 'button', className: 'btn btn-sm' }, 'Reset Wizard');
-    resetBtn.addEventListener('click', () => { Object.assign(prefs, DEFAULT_PREFS, { completedSteps: [] }); saveAndRender(); });
+    resetBtn.addEventListener('click', () => { Object.assign(prefs, DEFAULT_PREFS, { mcpUrl: defaultMcpUrl, completedSteps: [] }); saveAndRender(); });
     footer.append(markBtn, resetBtn);
     panel.append(body, footer);
   }

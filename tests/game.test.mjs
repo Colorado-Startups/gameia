@@ -14,12 +14,8 @@ import {
 } from '../game/public/stage-gl.mjs';
 import { listOssAdapters, planOssPipelineRun } from '../pipelines/oss/index.mjs';
 import { listOptionalPaidAdapters, planOptionalPaidRun } from '../pipelines/optional-paid/index.mjs';
-import {
-  buildForgeCommands,
-  loadDynamicClients,
-  mountOnboardingWizard,
-  WIZARD_STEPS,
-} from '../game/public/wizard.mjs';
+import { buildForgeCommands, loadDynamicClients, mountOnboardingWizard, WIZARD_STEPS } from '../game/public/wizard.mjs';
+import workerEntry from '../worker/src/index.mjs';
 
 function makeCustomGlb(gltfObj, binBytes = new Uint8Array(16)) {
   const jsonText = JSON.stringify(gltfObj);
@@ -394,9 +390,10 @@ test('5-step onboarding wizard loads dynamic clients, builds --workers-ai comman
     createElement: (tag) => makeNode(tag),
     createTextNode: (t) => ({ textContent: t }),
   };
-  const wizard = await mountOnboardingWizard(mockDoc, { sampleMode: true, theme: 'light' }, {
+  const realFetch = async (u) => workerEntry.fetch(new Request(new URL(u, 'https://demo.example.com')), {}, {});
+  const wizard = await mountOnboardingWizard(mockDoc, { mode: 'sample', theme: 'light' }, {
     origin: 'https://demo.example.com',
-    fetchFn: async () => ({ ok: true, json: async () => ({ clients: [{ id: 'cursor', name: 'Cursor', transport: 'http', configPath: '~/.cursor/mcp.json', content: '{}' }] }) }),
+    fetchFn: realFetch,
   });
   try {
     assert.equal(wizard.getPrefs().stepIndex, 0);
@@ -408,12 +405,28 @@ test('5-step onboarding wizard loads dynamic clients, builds --workers-ai comman
       }
       return null;
     };
+    const findByTag = (root, tag) => {
+      for (const child of root.children || []) {
+        if (child.tag === tag) return child;
+        const nested = findByTag(child, tag);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const codeBox = findByTag(panel, 'pre');
+    assert.ok(codeBox && !codeBox.textContent.includes('"remoteConfig":'), 'Step 1 must render usable recipe, not raw metadata');
     const completeBtn = findByAttr(panel, 'id', 'wizardCompleteStep');
     assert.ok(completeBtn);
     completeBtn.listeners.click();
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(wizard.getPrefs().stepIndex, 1);
     assert.deepEqual(wizard.getPrefs().completedSteps, ['ai_client']);
+
+    // Step 5 displays Sample ($0) when stageState.mode === 'sample'
+    const step5Tab = findByAttr(panel, 'data-wizard-step', 'play_forge');
+    step5Tab.listeners.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(panel.children.some((n) => n.children?.some?.((c) => String(c.textContent).includes('Sample ($0)'))));
 
     // Verify wizard.mjs has zero hardcoded client list and Tauri 2 IPC args match plugin commands
     const wizardSrc = readFileSync(new URL('../game/public/wizard.mjs', import.meta.url), 'utf8');
@@ -430,15 +443,15 @@ test('5-step onboarding wizard loads dynamic clients, builds --workers-ai comman
       },
     };
     try {
-      const tauriWizard = await mountOnboardingWizard(mockDoc, { sampleMode: true, theme: 'light' }, {
+      const tauriWizard = await mountOnboardingWizard(mockDoc, { mode: 'sample', theme: 'light' }, {
         origin: 'https://demo.example.com',
-        fetchFn: async () => ({ ok: true, json: async () => ({ clients: [{ id: 'cursor', name: 'Cursor', transport: 'http', configPath: '~/.cursor/mcp.json', content: '{}' }] }) }),
+        fetchFn: realFetch,
       });
       assert.equal(tauriWizard.getPrefs().slug, 'tauri-app');
       assert.equal(ipcCalls[0][0], 'plugin:character-kit|state_load');
       assert.equal(ipcCalls[0][1], undefined);
 
-      // Step 0 click Download Config with mocked Tauri save_download
+      // Step 0 click Download Config with mocked Tauri save_download against real renderClientRecipe output
       const step0Tab = findByAttr(panel, 'data-wizard-step', 'ai_client');
       step0Tab.listeners.click();
       await new Promise((r) => setTimeout(r, 10));
@@ -450,7 +463,9 @@ test('5-step onboarding wizard loads dynamic clients, builds --workers-ai comman
       const saveStateCall = ipcCalls.find(([c]) => c === 'plugin:character-kit|state_save');
       assert.ok(saveStateCall && typeof saveStateCall[1]?.stateJson === 'string');
       const downloadCall = ipcCalls.find(([c]) => c === 'plugin:character-kit|save_download');
-      assert.ok(downloadCall && downloadCall[1]?.name === 'cursor-mcp.json' && Array.isArray(downloadCall[1]?.bytes));
+      assert.ok(downloadCall && downloadCall[1]?.name?.endsWith('-mcp.json') && Array.isArray(downloadCall[1]?.bytes));
+      const downloadedJson = new TextDecoder().decode(new Uint8Array(downloadCall[1].bytes));
+      assert.equal(downloadedJson.includes('"remoteConfig":'), false);
       tauriWizard.dispose();
     } finally {
       globalThis.__TAURI__ = prevTauri;
