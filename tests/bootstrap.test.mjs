@@ -16,6 +16,7 @@ import {
   writeForgedWorkspace,
 } from '../src/forge.mjs';
 import { validateBlueprint } from '@colorado-startups/character-kit/scaffold';
+import { buildMinimalGlb } from '@colorado-startups/character-kit/game';
 
 test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC defaults', () => {
   const res = selfBootstrapGameia();
@@ -124,15 +125,23 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
     assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), false);
     assert.throws(() => writeFileMap(tmp, { '../escape.txt': 'nope' }), /Refusing path escape/);
 
-    // Re-forging preserves custom stage GLB exports unless overwriteGlb: true
+    // Re-forging preserves valid custom stage GLB exports and rejects invalid/over-budget GLBs untouched
     const engineGlbPath = join(tmp, 'solforge', 'game', 'public', 'solforge.glb');
     const storeGlbPath = join(tmp, 'solforge-app', 'app', 'src', 'solforge.glb');
-    const customGlb = Buffer.from('CUSTOM_BLENDER_GLB_BYTES');
+    const customGlb = Buffer.from(buildMinimalGlb({ name: 'Custom Blender Stage' }));
     writeFileSync(engineGlbPath, customGlb);
     writeFileSync(storeGlbPath, customGlb);
     writeForgedWorkspace(forged, { outDir: tmp, withStore: true });
     assert.deepEqual(readFileSync(engineGlbPath), customGlb);
     assert.deepEqual(readFileSync(storeGlbPath), customGlb);
+
+    const badGlb = Buffer.from('NOT_A_VALID_GLB');
+    writeFileSync(engineGlbPath, badGlb);
+    assert.throws(
+      () => writeForgedWorkspace(forged, { outDir: tmp, withStore: true }),
+      /Refusing to overwrite invalid or over-budget stage GLB/,
+    );
+    assert.deepEqual(readFileSync(engineGlbPath), badGlb);
 
     // Generated blueprints/<id>.yaml (including flow objects & boss_audits) round-trips cleanly
     const yamlCheck = validateBlueprint(parseBlueprintText(forged.blueprintYaml, 'solforge.yaml'));

@@ -328,16 +328,29 @@ export function selfBootstrapGameia() {
 export function writeFileMap(baseDir, fileMap, opts = {}) {
   const root = resolve(baseDir);
   const preserveGlb = Boolean(opts?.preserveGlb);
-  let count = 0;
-  for (const [relPath, content] of Object.entries(fileMap)) {
+  const preservedPaths = new Set();
+  for (const [relPath] of Object.entries(fileMap)) {
     const absPath = resolve(root, relPath);
     const rel = relative(root, absPath);
     if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       throw new Error(`Refusing path escape outside ${root}: ${relPath}`);
     }
     if (preserveGlb && relPath.endsWith('.glb') && existsSync(absPath)) {
+      const check = validateGlbBuffer(readFileSync(absPath));
+      if (!check.ok) {
+        throw new Error(
+          `Refusing to overwrite invalid or over-budget stage GLB at ${relPath}: ${check.errors.join('; ')}`,
+        );
+      }
+      preservedPaths.add(relPath);
+    }
+  }
+  let count = 0;
+  for (const [relPath, content] of Object.entries(fileMap)) {
+    if (preservedPaths.has(relPath)) {
       continue;
     }
+    const absPath = resolve(root, relPath);
     mkdirSync(dirname(absPath), { recursive: true });
     writeFileSync(absPath, content);
     count += 1;
