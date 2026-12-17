@@ -1,11 +1,38 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { assertStrictCspHtml, validateGlbBuffer } from '@colorado-startups/character-kit/game';
 import { bootGameiaStage, extractGlbWireframe } from '../game/public/app.mjs';
+import {
+  ARCHETYPE_STAGE_THEMES,
+  inspectGlbArrayBuffer,
+  LIGHTING_PRESETS,
+  MAX_GLB_BYTES,
+  mountPbrStage,
+} from '../game/public/stage-gl.mjs';
 import { listOssAdapters, planOssPipelineRun } from '../pipelines/oss/index.mjs';
 import { listOptionalPaidAdapters, planOptionalPaidRun } from '../pipelines/optional-paid/index.mjs';
+
+function makeCustomGlb(gltfObj, binBytes = new Uint8Array(16)) {
+  const jsonText = JSON.stringify(gltfObj);
+  const jsonPad = (4 - (Buffer.byteLength(jsonText) % 4)) % 4;
+  const jsonBuf = Buffer.concat([Buffer.from(jsonText), Buffer.alloc(jsonPad, 0x20)]);
+  const binPad = (4 - (binBytes.length % 4)) % 4;
+  const binBuf = Buffer.concat([Buffer.from(binBytes), Buffer.alloc(binPad, 0)]);
+  const out = Buffer.alloc(12 + 8 + jsonBuf.length + 8 + binBuf.length);
+  out.writeUInt32LE(0x46546c67, 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(out.length, 8);
+  out.writeUInt32LE(jsonBuf.length, 12);
+  out.writeUInt32LE(0x4e4f534a, 16);
+  jsonBuf.copy(out, 20);
+  const binOff = 20 + jsonBuf.length;
+  out.writeUInt32LE(binBuf.length, binOff);
+  out.writeUInt32LE(0x004e4942, binOff + 4);
+  binBuf.copy(out, binOff + 8);
+  return out;
+}
 
 test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors reduced motion', () => {
   const html = readFileSync(new URL('../game/public/index.html', import.meta.url), 'utf8');
@@ -13,8 +40,19 @@ test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors r
   assert.equal(csp.ok, true, csp.errors.join('; '));
   assert.equal(html.includes('gameia-512.png'), true);
 
-  const appJs = readFileSync(new URL('../game/public/app.mjs', import.meta.url), 'utf8');
-  assert.equal(appJs.includes('@colorado-startups/'), false);
+  const publicFiles = readdirSync(new URL('../game/public', import.meta.url));
+  const banned = new RegExp('\\b' + ['r', 'i', 't', 'u', 'a', 'l'].join('') + 's?\\b', 'i');
+  for (const name of publicFiles) {
+    if (!/\.(html|css|mjs|js)$/i.test(name)) continue;
+    const text = readFileSync(new URL(`../game/public/${name}`, import.meta.url), 'utf8');
+    assert.equal(text.includes('\u2014'), false, `${name} contains em dash`);
+    assert.equal(text.includes(' \u2013 '), false, `${name} contains spaced en dash`);
+    assert.equal(banned.test(text), false, `${name} contains banned term`);
+    if (/\.(mjs|js)$/i.test(name)) {
+      assert.equal(text.includes('@colorado-startups/'), false, `${name} imports workspace package`);
+      assert.ok(Buffer.byteLength(text, 'utf8') < 15_360, `${name} exceeds 15,360 byte budget`);
+    }
+  }
 
   const glbBytes = readFileSync(new URL('../game/public/assets/gameia.glb', import.meta.url));
   const mesh = extractGlbWireframe(glbBytes.buffer.slice(glbBytes.byteOffset, glbBytes.byteOffset + glbBytes.byteLength));
@@ -23,8 +61,10 @@ test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors r
 
   const prevMatchMedia = globalThis.matchMedia;
   globalThis.matchMedia = () => ({ matches: true });
+  let stage = null;
+  let mockStage = null;
   try {
-    const stage = bootGameiaStage(null);
+    stage = bootGameiaStage(null);
     assert.equal(stage.mode, 'sample');
     assert.equal(stage.motionPaused, true);
 
@@ -37,12 +77,15 @@ test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors r
       ['stageMeta', { textContent: '' }],
     ]);
     const mockDoc = {
+      documentElement: { setAttribute() {} },
       getElementById: (id) => els.get(id) ?? null,
+      querySelectorAll: () => [],
       createElement: () => ({ className: '', textContent: '', appendChild() {} }),
     };
-    const mockStage = bootGameiaStage(mockDoc);
+    mockStage = bootGameiaStage(mockDoc);
     assert.equal(mockStage.motionPaused, true);
     assert.equal(mockStage.timerId, null);
+    assert.equal(mockStage.stageLoaded, false);
 
     listeners.get('motion:click')();
     assert.equal(mockStage.motionPaused, false);
@@ -51,8 +94,97 @@ test('Mother Gaia stage HTML passes strict CSP, loads GLB geometry, and honors r
     listeners.get('motion:click')();
     assert.equal(mockStage.motionPaused, true);
     assert.equal(mockStage.timerId, null);
+    assert.equal(appJsSizeOk(readFileSync(new URL('../game/public/app.mjs', import.meta.url), 'utf8')), true);
   } finally {
+    mockStage?.dispose?.();
+    stage?.dispose?.();
     globalThis.matchMedia = prevMatchMedia;
+  }
+});
+
+function appJsSizeOk(src) {
+  return Buffer.byteLength(src, 'utf8') < 15_360 && src.includes('blender-mcp (GPL-3.0-or-later)');
+}
+
+test('stage-gl inspects gameia.glb with computed normals, rejects Draco/oversize, and degrades cleanly without WebGL', () => {
+  const glb = readFileSync(new URL('../game/public/assets/gameia.glb', import.meta.url));
+  const report = inspectGlbArrayBuffer(glb, 'gameia.glb');
+  assert.equal(report.ok, true);
+  assert.equal(report.triangles, 8);
+  assert.equal(report.hasEmbeddedNormals, false);
+  assert.equal(report.computedNormals, true);
+  assert.equal(report.normalsFloat32.length, report.positionsFloat32.length);
+  assert.equal(LIGHTING_PRESETS.forge.id, 'forge');
+  assert.equal(Object.keys(ARCHETYPE_STAGE_THEMES).length, 5);
+
+  const fallback = mountPbrStage({ getContext: () => null }, report, { lightingPreset: 'dawn', archetype: 'custom' });
+  assert.equal(fallback.ok, false);
+  assert.equal(fallback.fallback, '2d');
+
+  const dracoGlb = makeCustomGlb({ asset: { version: '2.0' }, extensionsRequired: ['KHR_draco_mesh_compression'], meshes: [] });
+  assert.throws(() => inspectGlbArrayBuffer(dracoGlb, 'draco.glb'), /Draco/);
+
+  const extUriGlb = makeCustomGlb({ asset: { version: '2.0' }, buffers: [{ byteLength: 16, uri: 'https://evil.invalid/a.bin' }] });
+  assert.throws(() => inspectGlbArrayBuffer(extUriGlb, 'ext.glb'), /External GLB/);
+
+  const big = new Uint8Array(MAX_GLB_BYTES + 4);
+  assert.throws(() => inspectGlbArrayBuffer(big, 'huge.glb'), /exceeds/);
+});
+
+test('interactive camera, lighting, archetype, theme, and lazy loadStage controls update state cleanly', async () => {
+  const listeners = new Map();
+  const els = new Map([
+    ['stageCanvas', { width: 480, height: 240, hidden: false, getContext: () => null }],
+    ['stageGlCanvas', { width: 480, height: 240, hidden: true, getContext: () => null }],
+    ['load3dBtn', { textContent: '', setAttribute() {}, addEventListener: (ev, fn) => listeners.set(`load:${ev}`, fn) }],
+    ['themeToggle', { textContent: '', setAttribute() {}, addEventListener: (ev, fn) => listeners.set(`theme:${ev}`, fn) }],
+    ['cameraStatus', { textContent: '' }],
+    ['archetypeStageNote', { textContent: '' }],
+    ['glbStats', { textContent: '' }],
+    ['stageMeta', { textContent: '' }],
+    ['motionToggle', { textContent: '', addEventListener() {} }],
+  ]);
+  const prevFetch = globalThis.fetch;
+  const glbBytes = readFileSync(new URL('../game/public/assets/gameia.glb', import.meta.url));
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => glbBytes.buffer.slice(glbBytes.byteOffset, glbBytes.byteOffset + glbBytes.byteLength) });
+  let stage = null;
+  try {
+    const mockDoc = {
+      documentElement: { setAttribute() {} },
+      getElementById: (id) => els.get(id) ?? null,
+      querySelectorAll: (sel) => {
+        if (sel === '[data-lighting-preset]') {
+          return [{ dataset: { lightingPreset: 'forge' }, setAttribute() {}, addEventListener: (ev, fn) => listeners.set(`light:${ev}`, fn) }];
+        }
+        if (sel === '[data-camera-preset]') {
+          return [{ dataset: { cameraPreset: 'inspect' }, setAttribute() {}, addEventListener: (ev, fn) => listeners.set(`cam:${ev}`, fn) }];
+        }
+        if (sel === '[data-archetype-preview]') {
+          return [{ dataset: { archetypePreview: 'community' }, setAttribute() {}, addEventListener: (ev, fn) => listeners.set(`arch:${ev}`, fn) }];
+        }
+        return [];
+      },
+      createElement: () => ({ className: '', textContent: '', appendChild() {} }),
+    };
+    stage = bootGameiaStage(mockDoc);
+    assert.equal(stage.stageLoaded, false);
+    listeners.get('light:click')();
+    listeners.get('cam:click')();
+    listeners.get('arch:click')();
+    listeners.get('theme:click')();
+    assert.equal(stage.lightingPreset, 'forge');
+    assert.equal(stage.cameraPreset, 'inspect');
+    assert.equal(stage.selectedArchetype, 'community');
+    assert.equal(stage.theme, 'dark');
+
+    const loaded = await stage.loadStage();
+    assert.equal(loaded.ok, true);
+    assert.equal(stage.stageLoaded, true);
+    assert.equal(loaded.report.triangles, 8);
+    assert.ok(els.get('glbStats').textContent.includes('computed flat/vertex normals'));
+  } finally {
+    stage?.dispose?.();
+    globalThis.fetch = prevFetch;
   }
 });
 
