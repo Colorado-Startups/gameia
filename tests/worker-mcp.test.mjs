@@ -233,6 +233,8 @@ test('Worker serves /health, /api/health, /api/clients, SSRF-guarded /api/verify
   for (const edgeQs of [
     'slug=---&name=%20%20',
     'slug=' + 'a'.repeat(90) + '&name=hi%0Athere',
+    'name=foo%C2%85bar',
+    'name=foo%E2%80%A8bar',
     'mcpUrl=' + encodeURIComponent('https://example.com/mcp?x=1'),
   ]) {
     const edgeRes = await workerEntry.fetch(new Request(`https://gameia-test.workers.dev/api/clients?${edgeQs}`), {}, {});

@@ -141,7 +141,7 @@ function sanitizeSlugParam(rawSlug) {
 }
 
 function sanitizeNameParam(rawName) {
-  const stripped = String(rawName || '').replace(/[\u0000-\u001f\u007f]/g, ' ');
+  const stripped = String(rawName || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ');
   const wellFormed = typeof stripped.toWellFormed === 'function' ? stripped.toWellFormed() : stripped;
   const trimmed = Array.from(wellFormed.trim()).slice(0, 64).join('').trim();
   return trimmed || 'Gameia';
@@ -381,7 +381,12 @@ export function createWorkerHandler(opts = {}) {
         clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
       } catch {
         mcpUrl = fallbackUrl;
-        clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
+        try {
+          clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
+        } catch {
+          mcpUrl = DEFAULT_REMOTE_URL;
+          clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug: 'gameia', name: 'Gameia', mcpUrl }));
+        }
       }
       return jsonResponse({ ok: true, mcpUrl, count: clients.length, clients }, 200, {
         'cache-control': 'no-store',
