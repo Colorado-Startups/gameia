@@ -72,17 +72,18 @@ npm test # 14/14 unit + conformance tests
 |---|---|---|
 | [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Live | Mother Gaia 3D Forge UI + `/mcp` Worker (`8` tools, `0` crons) |
 | [GitHub Visual Wiki](https://github.com/Colorado-Startups/gameia/wiki) | Synced | Live visual wiki synced from [`docs/wiki/`](docs/wiki/Home.md) |
-| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) | Synced | Completed (`#4` to `#7`, `#10`, `#11`) & Open Queue (`#8`, `#9`, `#12`, `#17`) |
-| [Issues](https://github.com/Colorado-Startups/gameia/issues) | Tracked | Open v0.1.0 release & v2 roadmap issues, bugs, and CI tasks |
+| [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) | Synced | Completed (`#4` to `#8`, `#10`, `#11`) & Open Queue (`#9`, `#12`, `#17`) |
+| [Release `v0.1.0`](https://github.com/Colorado-Startups/gameia/releases/tag/v0.1.0) | Published | Free `x64` & `arm64` `.deb` + `AppImage` packages + `SHA256SUMS` |
+| [Issues](https://github.com/Colorado-Startups/gameia/issues) | Tracked | Open v0.2 roadmap issues (`#9`, `#12`, `#17`) |
 | [Blueprint](blueprints/gameia.yaml) | Verified | Declarative Mother Gaia factory config |
 
-### Release & Next-Session Queue ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45))
+### Shipped `v0.1.0` & Open Queue ([Board #45](https://github.com/orgs/Colorado-Startups/projects/45))
 
 | Issue | Status / Scope |
 |---|---|
 | [`#11`](https://github.com/Colorado-Startups/gameia/issues/11) | Shipped (PR `#16`): Interactive WebGL PBR 3D stage, archetype switcher, live GLB inspector |
 | [`#10`](https://github.com/Colorado-Startups/gameia/issues/10) | Shipped (PR `#18`): 5-step guided wizard, `/api/clients`, `/api/verify-mcp`, `--workers-ai`, Tauri 2 capabilities |
-| [`#8`](https://github.com/Colorado-Startups/gameia/issues/8) | Active: Cut `v0.1.0` public release & verify `x64` + `arm64` Linux packages (`AppImage` & `.deb`) |
+| [`#8`](https://github.com/Colorado-Startups/gameia/issues/8) | Shipped ([`v0.1.0`](https://github.com/Colorado-Startups/gameia/releases/tag/v0.1.0), PR `#19`): Verified `x64` & `arm64` Linux packages (`.AppImage` & `.deb`) + `gameia-demo` |
 | [`#9`](https://github.com/Colorado-Startups/gameia/issues/9) | Queued: Live creative bridges (`blender-3d`, `comfyui-flux2-klein-4b`, `godot-mcp`) |
 | [`#12`](https://github.com/Colorado-Startups/gameia/issues/12) | Queued: Optional BYO paid adapter execution (`meshy3d`, `riveEditor`, `elevenLabs`, `suno`, `briaFibo2`) |
 | [`#17`](https://github.com/Colorado-Startups/gameia/issues/17) | Queued: Support multi-mesh and scene-node transforms in WebGL stage preview |
