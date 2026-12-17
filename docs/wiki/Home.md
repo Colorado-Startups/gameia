@@ -27,6 +27,6 @@ flowchart TB
 |---|---|
 | [[Architecture]] | Dual-repo factory topology, `character-kit v1.4.0` seams, security boundaries |
 | [[Pipelines]] | Non-PRC open-weight stack matrix, license audit, excluded models list |
-| [[Roadmap]] | Shipped v0.1.0 work (`#4` to `#7`, `#10`, `#11`), release `#8`, and open queue (`#9`, `#12`, `#17`) |
+| [[Roadmap]] | Shipped [`v0.1.0`](https://github.com/Colorado-Startups/gameia/releases/tag/v0.1.0) (`#4` to `#8`, `#10`, `#11`) and open queue (`#9`, `#12`, `#17`) |
 | [Live `$0` Demo](https://gameia-demo.coloradostartups.workers.dev/) | Deployed Cloudflare Free Tier studio + `/mcp` endpoint |
 | [Board #45](https://github.com/orgs/Colorado-Startups/projects/45) · [Issues](https://github.com/Colorado-Startups/gameia/issues) | Live GitHub task tracking (`Done` & `Todo` cards) |
