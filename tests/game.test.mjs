@@ -6,6 +6,7 @@ import { assertStrictCspHtml, validateGlbBuffer } from '@colorado-startups/chara
 import { bootGameiaStage, extractGlbWireframe } from '../game/public/app.mjs';
 import {
   ARCHETYPE_STAGE_THEMES,
+  FRAG_SRC,
   inspectGlbArrayBuffer,
   LIGHTING_PRESETS,
   MAX_GLB_BYTES,
@@ -116,10 +117,57 @@ test('stage-gl inspects gameia.glb with computed normals, rejects Draco/oversize
   assert.equal(report.normalsFloat32.length, report.positionsFloat32.length);
   assert.equal(LIGHTING_PRESETS.forge.id, 'forge');
   assert.equal(Object.keys(ARCHETYPE_STAGE_THEMES).length, 5);
+  assert.equal(FRAG_SRC.includes('gl_FrontFacing'), true);
 
   const fallback = mountPbrStage({ getContext: () => null }, report, { lightingPreset: 'dawn', archetype: 'custom' });
   assert.equal(fallback.ok, false);
   assert.equal(fallback.fallback, '2d');
+
+  // Craft OOM accessor count (1e9 vertices inside small buffer) -> rejected before allocation
+  const oomGlb = makeCustomGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 48 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 3 }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 1_000_000_000, type: 'VEC3' },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+  }, new Uint8Array(48));
+  assert.throws(() => inspectGlbArrayBuffer(oomGlb, 'oom.glb'), /exceeds binary chunk/);
+
+  // Valid UNSIGNED_BYTE (5121) indexed single triangle GLB succeeds
+  const triBin = Buffer.alloc(40);
+  triBin.writeFloatLE(0, 0); triBin.writeFloatLE(1, 4); triBin.writeFloatLE(0, 8);
+  triBin.writeFloatLE(1, 12); triBin.writeFloatLE(0, 16); triBin.writeFloatLE(0, 20);
+  triBin.writeFloatLE(0, 24); triBin.writeFloatLE(0, 28); triBin.writeFloatLE(1, 32);
+  triBin[36] = 0; triBin[37] = 1; triBin[38] = 2;
+  const u8Glb = makeCustomGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 40 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 3 }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+  }, triBin);
+  const u8Report = inspectGlbArrayBuffer(u8Glb, 'u8.glb');
+  assert.equal(u8Report.triangles, 1);
+
+  // Out-of-bounds index (>= posAcc.count) rejected
+  triBin[38] = 9;
+  const badIdxGlb = makeCustomGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 40 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 3 }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5121, count: 3, type: 'SCALAR' },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+  }, triBin);
+  assert.throws(() => inspectGlbArrayBuffer(badIdxGlb, 'badidx.glb'), /out of POSITION bounds/);
 
   const dracoGlb = makeCustomGlb({ asset: { version: '2.0' }, extensionsRequired: ['KHR_draco_mesh_compression'], meshes: [] });
   assert.throws(() => inspectGlbArrayBuffer(dracoGlb, 'draco.glb'), /Draco/);
@@ -182,6 +230,14 @@ test('interactive camera, lighting, archetype, theme, and lazy loadStage control
     assert.equal(stage.stageLoaded, true);
     assert.equal(loaded.report.triangles, 8);
     assert.ok(els.get('glbStats').textContent.includes('computed flat/vertex normals'));
+
+    // Subsequent invalid GLB error resets stageLoaded cleanly and restores 2D fallback canvas
+    const badLoad = await stage.loadStage(new Uint8Array([1, 2, 3]).buffer, 'broken.glb');
+    assert.equal(badLoad.ok, false);
+    assert.equal(stage.stageLoaded, false);
+    assert.equal(stage.renderMode, '2d');
+    assert.equal(els.get('stageCanvas').hidden, false);
+    assert.equal(els.get('stageGlCanvas').hidden, true);
   } finally {
     stage?.dispose?.();
     globalThis.fetch = prevFetch;

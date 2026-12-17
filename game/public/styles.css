@@ -239,15 +239,6 @@ body {
   color: var(--navy);
 }
 
-#stageCanvas {
-  width: 100%;
-  height: auto;
-  border-radius: 8px;
-  background: #0b1437;
-  display: block;
-  margin-bottom: 0.55rem;
-}
-
 .chip-list,
 .step-list {
   margin: 0;

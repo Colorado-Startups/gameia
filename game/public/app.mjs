@@ -124,15 +124,19 @@ export function bootGameiaStage(doc = globalThis.document) {
     else drawMeshFrame(canvas, state);
   };
 
+  let loadSeq = 0;
   state.loadStage = async (customBuf = null, customName = 'gameia.glb') => {
+    const seq = ++loadSeq;
     try {
       const glMod = await import('./stage-gl.mjs');
       let buf = customBuf;
       if (!buf) { const res = await globalThis.fetch?.('./assets/gameia.glb'); if (!res?.ok) throw new Error(`HTTP ${res?.status ?? 'unavailable'}`); buf = await res.arrayBuffer(); }
+      if (seq !== loadSeq) return { ok: false, aborted: true };
       const r = glMod.inspectGlbArrayBuffer(buf, customName);
       if (state.glHandle?.setMesh) state.glHandle.setMesh(r, { ...state, archetype: state.selectedArchetype });
       else {
         const mounted = glMod.mountPbrStage(glCanvas ?? canvas, r, { ...state, archetype: state.selectedArchetype });
+        if (seq !== loadSeq) { mounted.dispose?.(); return { ok: false, aborted: true }; }
         state.glHandle = mounted.ok ? mounted : null; state.renderMode = mounted.ok ? 'webgl' : '2d';
         if (mounted.ok && glCanvas && canvas && glCanvas !== canvas) { glCanvas.hidden = false; canvas.hidden = true; }
       }
@@ -142,7 +146,10 @@ export function bootGameiaStage(doc = globalThis.document) {
       if (stageMeta) stageMeta.textContent = `Loaded ${r.name} (${r.triangles} tris · <=25k · ${state.renderMode.toUpperCase()} · ${state.mode})`;
       renderAll(); return { ok: true, renderMode: state.renderMode, report: r };
     } catch (err) {
-      state.renderMode = '2d';
+      if (seq !== loadSeq) return { ok: false, aborted: true };
+      state.glHandle?.dispose?.(); state.glHandle = null; state.stageLoaded = false; state.renderMode = '2d';
+      if (glCanvas && canvas && glCanvas !== canvas) { glCanvas.hidden = true; canvas.hidden = false; }
+      if (loadBtn) { loadBtn.textContent = 'Load 3D Stage'; loadBtn.setAttribute?.('aria-pressed', 'false'); }
       if (glbStats) glbStats.textContent = `GLB Inspector error: ${err.message}`;
       if (stageMeta) stageMeta.textContent = `Stage fallback (${err.message})`;
       renderAll(); return { ok: false, error: err.message };
