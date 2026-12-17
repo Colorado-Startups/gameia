@@ -189,3 +189,26 @@ test('Gameia docs and blueprint contain zero forbidden em dashes or banned terms
     assert.equal(new RegExp('\\b' + ['r', 'i', 't', 'u', 'a', 'l'].join('') + 's?\\b', 'i').test(content), false, `${rel} contains banned term`);
   }
 });
+
+test('CLI --workers-ai writes opt-in AI binding and Tauri 2 capabilities isolate approval window', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'gameia-wai-cli-'));
+  try {
+    const out = [];
+    const code = runCli(['forge', '--engine-only', '--workers-ai', '--id', 'ai-cli', '--name', 'AI CLI', '--out', tmp], {
+      log: (s) => out.push(String(s)),
+      error: () => {},
+    });
+    assert.equal(code, 0);
+    const wConfig = JSON.parse(readFileSync(join(tmp, 'ai-cli', 'worker', 'wrangler.jsonc'), 'utf8'));
+    assert.equal(wConfig.ai?.binding, 'AI');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+
+  const mainCap = JSON.parse(readFileSync(new URL('../desktop-linux/src-tauri/capabilities/main.json', import.meta.url), 'utf8'));
+  const approveCap = JSON.parse(readFileSync(new URL('../desktop-linux/src-tauri/capabilities/approve.json', import.meta.url), 'utf8'));
+  assert.deepEqual(mainCap.windows, ['main']);
+  assert.equal(mainCap.permissions.some((p) => String(p).includes('approve')), false);
+  assert.deepEqual(approveCap.windows, ['approve-*']);
+  assert.ok(approveCap.permissions.includes('character-kit:approve'));
+});

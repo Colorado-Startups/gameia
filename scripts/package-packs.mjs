@@ -32,10 +32,19 @@ export function buildAllClientPacks(outDirPath, opts = {}) {
     }),
   );
   writeFileSync(resolve(outDir, 'ai-clients.json'), `${JSON.stringify({ count: clients.length, mcpUrl, clients }, null, 2)}\n`, 'utf8');
+  if (opts.publicDir) {
+    const pubDir = resolve(opts.publicDir);
+    mkdirSync(pubDir, { recursive: true });
+    writeFileSync(resolve(pubDir, 'ai-clients.json'), `${JSON.stringify({ count: clients.length, mcpUrl, clients }, null, 2)}\n`, 'utf8');
+  }
   return { serverJson, clientCount: clients.length, mcpUrl, outDir };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const summary = buildAllClientPacks();
-  console.log(JSON.stringify({ ok: true, clientCount: summary.clientCount, serverTitle: summary.serverJson.title }));
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const writePublic = process.argv.includes('--public');
+  const summary = buildAllClientPacks(undefined, {
+    publicDir: writePublic ? resolve(repoRoot, 'game/public/generated') : undefined,
+  });
+  console.log(JSON.stringify({ ok: true, clientCount: summary.clientCount, serverTitle: summary.serverJson.title, publicBundled: writePublic }));
 }

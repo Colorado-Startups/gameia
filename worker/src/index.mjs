@@ -3,8 +3,12 @@
 
 import {
   buildServerCard,
+  checkOriginAndCsrf,
   createMcpWorkerHandler,
+  createRateLimiter,
   createServerCardHandler,
+  jsonResponse,
+  readBoundedBody,
 } from '@colorado-startups/character-kit/worker';
 import {
   createBossAuditEngine,
@@ -17,8 +21,11 @@ import {
   validateBlueprint,
 } from '@colorado-startups/character-kit/scaffold';
 import {
+  AI_CLIENTS,
   DEFAULT_OSS_MODEL_IDS,
   OPTIONAL_PAID_ADAPTERS,
+  isBlockedPrcHost,
+  renderClientRecipe,
 } from '@colorado-startups/character-kit/registry';
 
 export const GAMEIA_QUEST_DEFINITIONS = Object.freeze([
@@ -63,7 +70,67 @@ export function createGameiaState() {
   };
 }
 
-export function createGameiaServerCardHandler(remoteUrl = 'https://gameia-demo.workers.dev/mcp') {
+const DEFAULT_REMOTE_URL = 'https://gameia-demo.coloradostartups.workers.dev/mcp';
+const VERIFY_MAX_BODY_BYTES = 4096;
+const VERIFY_MAX_RESPONSE_BYTES = 65_536;
+
+function validatePublicMcpUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return { ok: false, error: 'invalid_url' };
+  }
+  if (parsed.protocol !== 'https:') return { ok: false, error: 'https_required' };
+  if (parsed.username || parsed.password) return { ok: false, error: 'credentials_forbidden' };
+  if (parsed.port && parsed.port !== '443') return { ok: false, error: 'port_443_only' };
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+  if (
+    !host ||
+    !host.includes('.') ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.includes(':') ||
+    host.includes('[') ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+    isBlockedPrcHost(host)
+  ) {
+    return { ok: false, error: 'blocked_host' };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+async function readResponseTextCapped(response, maxBytes) {
+  if (!response.body) return await response.text();
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
+export function createGameiaServerCardHandler(remoteUrl = DEFAULT_REMOTE_URL) {
   const card = buildServerCard({
     name: 'io.github.Colorado-Startups/gameia',
     title: 'Gameia (ga-MAY-uh) Character App Factory',
@@ -76,7 +143,23 @@ export function createGameiaServerCardHandler(remoteUrl = 'https://gameia-demo.w
 
 export function createWorkerHandler(opts = {}) {
   const state = createGameiaState();
-  const cardHandler = opts.serverCardHandler ?? createGameiaServerCardHandler(opts.remoteUrl);
+  const cardHandlers = new Map();
+  const verifyLimiter = createRateLimiter({ maxRequests: 15, windowMs: 60_000, maxKeys: 1000 });
+  const verifyFetch = opts.verifyFetch ?? ((...args) => globalThis.fetch(...args));
+
+  function getCardHandler(request, runtimeCtx) {
+    if (opts.serverCardHandler) return opts.serverCardHandler;
+    const reqUrl = new URL(request.url);
+    const resolvedUrl =
+      opts.remoteUrl ||
+      runtimeCtx?.env?.MCP_REMOTE_URL ||
+      (reqUrl.protocol === 'https:' ? `${reqUrl.origin}/mcp` : DEFAULT_REMOTE_URL);
+    if (cardHandlers.has(resolvedUrl)) return cardHandlers.get(resolvedUrl);
+    if (cardHandlers.size >= 32) cardHandlers.clear();
+    const handler = createGameiaServerCardHandler(resolvedUrl);
+    cardHandlers.set(resolvedUrl, handler);
+    return handler;
+  }
 
   const gameTools = createGameMcpTools({
     getState: () => state.snapshot(),
@@ -237,11 +320,99 @@ export function createWorkerHandler(opts = {}) {
 
   return async function workerHandler(request, runtimeCtx = {}) {
     const url = new URL(request.url);
+    if (url.pathname === '/health' || url.pathname === '/api/health') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      }
+      return jsonResponse({ ok: true, character: 'gameia', version: '0.1.0', mode: state.snapshot().mode });
+    }
+    if (url.pathname === '/api/clients') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      }
+      const rawSlug = url.searchParams.get('slug') || 'gameia';
+      const slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'gameia';
+      const name = String(url.searchParams.get('name') || 'Gameia').slice(0, 64);
+      const rawMcp = url.searchParams.get('mcpUrl');
+      const fallbackUrl =
+        opts.remoteUrl ||
+        runtimeCtx?.env?.MCP_REMOTE_URL ||
+        (url.protocol === 'https:' ? `${url.origin}/mcp` : DEFAULT_REMOTE_URL);
+      const checkedMcp = rawMcp ? validatePublicMcpUrl(rawMcp) : { ok: true, url: fallbackUrl };
+      const mcpUrl = checkedMcp.ok ? checkedMcp.url : fallbackUrl;
+      const clients = AI_CLIENTS.map((client) => renderClientRecipe(client, { slug, name, mcpUrl }));
+      return jsonResponse({ ok: true, mcpUrl, count: clients.length, clients }, 200, {
+        'cache-control': 'no-store',
+      });
+    }
+    if (url.pathname === '/api/verify-mcp') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      }
+      const csrf = await checkOriginAndCsrf(request, url.origin, {
+        allowMissingOrigin: true,
+        allowedFetchSites: ['same-origin', 'none'],
+      });
+      if (!csrf.ok) return jsonResponse({ ok: false, error: csrf.error }, csrf.status);
+      const clientIp = request.headers.get('cf-connecting-ip') || 'local';
+      const rate = verifyLimiter.check(clientIp);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: 'rate_limited' }, 429, {
+          'retry-after': String(rate.retryAfterSec),
+        });
+      }
+      const bodyResult = await readBoundedBody(request, VERIFY_MAX_BODY_BYTES);
+      if (!bodyResult.ok) return jsonResponse({ ok: false, error: bodyResult.error }, bodyResult.status);
+      let payload;
+      try {
+        payload = JSON.parse(bodyResult.text || '{}');
+      } catch {
+        return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
+      }
+      const validated = validatePublicMcpUrl(payload?.mcpUrl);
+      if (!validated.ok) return jsonResponse({ ok: false, error: validated.error }, 400);
+      try {
+        const probeRes = await verifyFetch(validated.url, {
+          method: 'POST',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(5000),
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gameia-probe', version: '0.1.0' } },
+          }),
+        });
+        if (probeRes.status >= 300 && probeRes.status < 400) {
+          return jsonResponse({ ok: false, error: 'redirect_blocked', status: probeRes.status }, 200);
+        }
+        const rawText = await readResponseTextCapped(probeRes, VERIFY_MAX_RESPONSE_BYTES);
+        if (rawText === null) return jsonResponse({ ok: false, error: 'response_too_large' }, 200);
+        let rpc = {};
+        try {
+          rpc = JSON.parse(rawText);
+        } catch {
+          return jsonResponse({ ok: false, error: 'non_json_response', status: probeRes.status }, 200);
+        }
+        return jsonResponse({
+          ok: probeRes.ok && Boolean(rpc?.result?.serverInfo || rpc?.result?.protocolVersion),
+          status: probeRes.status,
+          protocolVersion: rpc?.result?.protocolVersion ?? null,
+          serverInfo: rpc?.result?.serverInfo ?? null,
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err?.name === 'TimeoutError' ? 'timeout' : 'fetch_failed' }, 200);
+      }
+    }
     if (url.pathname === '/mcp/server-card' || url.pathname === '/.well-known/mcp/server-card.json') {
       const cardReq = url.pathname === '/.well-known/mcp/server-card.json'
         ? new Request(`${url.origin}/mcp/server-card`, request)
         : request;
-      const cardResp = await cardHandler(cardReq, runtimeCtx);
+      const cardResp = await getCardHandler(request, runtimeCtx)(cardReq, runtimeCtx);
       if (cardResp) return cardResp;
     }
     return mcpHandler(request, runtimeCtx);
@@ -253,7 +424,13 @@ const defaultHandler = createWorkerHandler();
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === '/mcp' || url.pathname === '/mcp/server-card' || url.pathname.startsWith('/.well-known/')) {
+    if (
+      url.pathname === '/mcp' ||
+      url.pathname === '/mcp/server-card' ||
+      url.pathname === '/health' ||
+      url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/.well-known/')
+    ) {
       return defaultHandler(request, { env, ctx });
     }
     if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {

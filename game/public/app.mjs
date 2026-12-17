@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Zero-bundler Mother Gaia 3D Forge UI (strict CSP, click-to-load WebGL PBR, Canvas 2D fallback).
 
-const SETUP_STEPS = ['1 AI Desktop', '2 GitHub Repo', '3 Cloudflare /mcp', '4 Live Check', '5 Play & Forge'];
+// Dynamic 5-step onboarding wizard lives in ./wizard.mjs so static client lists never enter tracked UI code.
 const ARCHETYPES = [['directory', 'Resource Directory & Atlas', '#0ea5e9'], ['calendar', 'Topic & Region Calendar', '#8b5cf6'], ['community', 'Gamified Community Guild', '#10b981'], ['workflow', 'AI Assistant & Workflow Hub', '#38bdf8'], ['custom', 'Custom Character App', '#f59e0b']];
 const BOSS_AUDITS = ['[Security] Strict CSP (+100 XP)', '[Privacy] AI Disclosure (+100 XP)', '[Reliability] MCP Conformance (+100 XP)', '[Budget] 0 Crons & <=25k Tris (+100 XP)', '[Licensing] Non-PRC OSS (+100 XP)'];
 const OSS_PIPELINES = ['blender-3d (GPL-3.0-or-later)', 'blender-mcp (GPL-3.0-or-later)', 'blender-rigify (GPL-3.0-or-later)', 'gltf-transform (MIT)', 'meshoptimizer (MIT)', 'ktx2-basis (Apache-2.0)', 'comfyui-flux2-klein-4b (Apache-2.0)', 'material-maker (MIT)', 'comfyui-mochi-1 (Apache-2.0)', 'threejs-webgl (MIT)', 'pixijs-2d (MIT)', 'godot-mcp (MIT)', 'kokoro-webaudio (Apache-2.0)'];
@@ -82,7 +82,8 @@ export function bootGameiaStage(doc = globalThis.document) {
   };
   if (!doc || typeof doc.getElementById !== 'function') return state;
 
-  fillPanel(doc, 'wizardPanel', '5-Step Guided Setup', SETUP_STEPS, true);
+  fillPanel(doc, 'wizardPanel', '5-Step Guided Setup', ['1 AI Desktop', '2 GitHub Repo', '3 Cloudflare /mcp', '4 Live Check', '5 Play & Forge'], true);
+  import('./wizard.mjs').then((mod) => mod.mountOnboardingWizard?.(doc, state)).catch(() => {});
   fillPanel(doc, 'archetypePanel', '5 Starter Blueprint Archetypes', ARCHETYPES.map((a) => `${a[0]}: ${a[1]}`));
   fillPanel(doc, 'bossPanel', '5 Boss Audit Shields', BOSS_AUDITS);
   fillPanel(doc, 'ossPanel', 'Non-PRC Open-Weight Stack ($0)', OSS_PIPELINES, false, 'badge-oss');

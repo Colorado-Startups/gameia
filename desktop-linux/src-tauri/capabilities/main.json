@@ -1,0 +1,11 @@
+{
+  "identifier": "main",
+  "description": "Main Gameia setup window capabilities (zero approval commands)",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "dialog:default",
+    "character-kit:default"
+  ]
+}
