@@ -3,7 +3,7 @@
   "serverJson": {
     "name": "io.github.Colorado-Startups/gameia",
     "title": "Gameia (ga-MAY-uh) Character App Factory",
-    "description": "Mother Gaia Character App Factory with 5 archetypes, 13 non-PRC OSS tools, opt-in Workers AI, and /mcp Worker.",
+    "description": "Mother Gaia app factory: 5 archetypes, 13 non-PRC OSS tools, opt-in Workers AI, and /mcp.",
     "version": "0.1.0",
     "websiteUrl": "https://github.com/Colorado-Startups/gameia",
     "repository": {

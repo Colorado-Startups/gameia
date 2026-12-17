@@ -325,14 +325,18 @@ export function selfBootstrapGameia() {
   return forgeCharacterApp(GAMEIA_BLUEPRINT_INPUT);
 }
 
-export function writeFileMap(baseDir, fileMap) {
+export function writeFileMap(baseDir, fileMap, opts = {}) {
   const root = resolve(baseDir);
+  const preserveGlb = Boolean(opts?.preserveGlb);
   let count = 0;
   for (const [relPath, content] of Object.entries(fileMap)) {
     const absPath = resolve(root, relPath);
     const rel = relative(root, absPath);
     if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       throw new Error(`Refusing path escape outside ${root}: ${relPath}`);
+    }
+    if (preserveGlb && relPath.endsWith('.glb') && existsSync(absPath)) {
+      continue;
     }
     mkdirSync(dirname(absPath), { recursive: true });
     writeFileSync(absPath, content);
@@ -369,7 +373,8 @@ export function writeForgedWorkspace(forged, opts = {}) {
   const storeDir = writeStore ? join(outRoot, `${forged.blueprint.id}-app`) : null;
   assertSafeWorkspaceTargets(engineDir, storeDir, `${forged.blueprint.id}-app`);
 
-  const engineWritten = writeFileMap(engineDir, forged.engineFiles);
-  const storeWritten = writeStore ? writeFileMap(storeDir, storeFiles) : 0;
+  const writeOpts = { preserveGlb: opts.overwriteGlb !== true };
+  const engineWritten = writeFileMap(engineDir, forged.engineFiles, writeOpts);
+  const storeWritten = writeStore ? writeFileMap(storeDir, storeFiles, writeOpts) : 0;
   return { outRoot, engineDir, storeDir, engineWritten, storeWritten };
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -123,6 +123,16 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
     assert.equal(existsSync(join(tmp, 'solforge-app', 'product.lock')), true);
     assert.equal(existsSync(join(tmp, 'solforge-pro', 'product.lock')), false);
     assert.throws(() => writeFileMap(tmp, { '../escape.txt': 'nope' }), /Refusing path escape/);
+
+    // Re-forging preserves custom stage GLB exports unless overwriteGlb: true
+    const engineGlbPath = join(tmp, 'solforge', 'game', 'public', 'solforge.glb');
+    const storeGlbPath = join(tmp, 'solforge-app', 'app', 'src', 'solforge.glb');
+    const customGlb = Buffer.from('CUSTOM_BLENDER_GLB_BYTES');
+    writeFileSync(engineGlbPath, customGlb);
+    writeFileSync(storeGlbPath, customGlb);
+    writeForgedWorkspace(forged, { outDir: tmp, withStore: true });
+    assert.deepEqual(readFileSync(engineGlbPath), customGlb);
+    assert.deepEqual(readFileSync(storeGlbPath), customGlb);
 
     // Generated blueprints/<id>.yaml (including flow objects & boss_audits) round-trips cleanly
     const yamlCheck = validateBlueprint(parseBlueprintText(forged.blueprintYaml, 'solforge.yaml'));
