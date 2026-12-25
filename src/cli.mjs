@@ -88,7 +88,7 @@ export function runCli(argv = process.argv.slice(2), io = { log: console.log, er
       name,
       pronunciation: flags.pronunciation ? String(flags.pronunciation) : undefined,
       tagline: String(flags.tagline || `${name} AI-connected character game.`),
-      disclosure: String(flags.disclosure || `${name} is an open-source AI agent character app. Verify actions before live runs.`),
+      disclosure: String(flags.disclosure || `${name} is an open-source AI-powered Hero Agent character app. Verify actions before live runs.`),
       archetype: String(flags.archetype || 'workflow'),
       repoOwner: String(flags.owner || 'Colorado-Startups'),
       ...(flags['workers-ai'] ? { workersAi: { enabled: true } } : {}),

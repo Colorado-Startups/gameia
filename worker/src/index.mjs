@@ -37,7 +37,7 @@ export const GAMEIA_QUEST_DEFINITIONS = Object.freeze([
 
 export const GAMEIA_BOSS_DEFINITIONS = Object.freeze([
   { id: 'csp_shield', title: 'Strict CSP Shield', shield: 'Security', category: 'security', xp: 100 },
-  { id: 'disclosure_shield', title: 'AI Agent Disclosure Shield', shield: 'Privacy', category: 'privacy', xp: 100 },
+  { id: 'disclosure_shield', title: 'Hero Agent (AI) Disclosure Shield', shield: 'Privacy', category: 'privacy', xp: 100 },
   { id: 'conformance_shield', title: 'Dual-Spec MCP Conformance', shield: 'Reliability', category: 'reliability', xp: 100 },
   { id: 'budget_shield', title: 'Zero Crons & <=25k GLB Budget', shield: 'Budget', category: 'budget', xp: 100 },
   { id: 'oss_shield', title: 'Non-PRC Open-Weight Stack', shield: 'Licensing', category: 'licensing', xp: 100 },
@@ -308,7 +308,7 @@ export function createWorkerHandler(opts = {}) {
           id: String(args.id),
           name: String(args.name),
           tagline: `${args.name} character app forged by Gameia.`,
-          disclosure: `${args.name} is an open-source AI agent character app. Verify before shipping.`,
+          disclosure: `${args.name} is an open-source AI-powered Hero Agent character app. Verify before shipping.`,
           archetype: arch,
         });
         if (!check.ok) {

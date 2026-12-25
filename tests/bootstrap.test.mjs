@@ -41,7 +41,7 @@ test('Gameia selfBootstrapGameia generates valid Apache-2.0 factory with non-PRC
     id: 'ai-demo',
     name: 'AI Demo',
     tagline: 'Opt-in Workers AI character app.',
-    disclosure: 'AI Demo is an open-source AI agent character app.',
+    disclosure: 'AI Demo is an open-source AI-powered Hero Agent character app.',
     workersAi: { enabled: true },
   });
   assert.equal(aiForged.ok, true, aiForged.errors.join('; '));
@@ -62,7 +62,7 @@ test('Gameia loadArchetypes preserves Starter labels and defaultTools and reject
       id: `demo-${arch.id}`,
       name: `Demo ${arch.id}`,
       tagline: `Forged ${arch.id} game app.`,
-      disclosure: `Demo ${arch.id} is an open-source AI agent character app.`,
+      disclosure: `Demo ${arch.id} is an open-source AI-powered Hero Agent character app.`,
       archetype: arch.id,
     });
     assert.equal(forged.ok, true, forged.errors.join('; '));
@@ -74,7 +74,7 @@ test('Gameia loadArchetypes preserves Starter labels and defaultTools and reject
     id: 'bad-model',
     name: 'Bad Model',
     tagline: 'Test exclusion.',
-    disclosure: 'Bad Model is an open-source AI agent helper.',
+    disclosure: 'Bad Model is an open-source AI-powered Hero Agent helper.',
     assetPipelines: { models: ['FLUX.1 [dev]'] },
   });
   assert.equal(rejected.ok, false);
@@ -115,7 +115,7 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
       id: 'solforge',
       name: 'Solforge',
       tagline: 'Workflow app.',
-      disclosure: 'Solforge is an open-source AI agent app.',
+      disclosure: 'Solforge is an open-source AI-powered Hero Agent app.',
       archetype: 'workflow',
     });
     const dual = writeForgedWorkspace(forged, { outDir: tmp, withStore: true });
@@ -154,7 +154,7 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
       name: 'Acme',
       repoOwner: 'acme-products',
       tagline: 'Acme app.',
-      disclosure: 'Acme is an open-source AI agent app.',
+      disclosure: 'Acme is an open-source AI-powered Hero Agent app.',
     });
     const acmeLock = JSON.parse(ownerPreserved.storeAppFiles['product.lock']);
     assert.equal(acmeLock.repo, 'acme-products/acme');
@@ -165,7 +165,7 @@ test('CLI validate, forge, and writeForgedWorkspace handle YAML blueprints, flag
       id: 'acme-app',
       name: 'Acme App Engine',
       tagline: 'Engine whose id ends with -app.',
-      disclosure: 'Acme App Engine is an open-source AI agent app.',
+      disclosure: 'Acme App Engine is an open-source AI-powered Hero Agent app.',
       distribution: { storeApp: false },
     });
     writeForgedWorkspace(collisionEngine, { outDir: tmp, withStore: false });

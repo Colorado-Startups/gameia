@@ -6,7 +6,7 @@ tagline: "Mother Gaia character app factory building 3D AI-connected games on Cl
 archetype: "custom"
 repo_owner: "Colorado-Startups"
 kit_version: "1.4.0"
-disclosure: "Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying."
+disclosure: "Gameia is an open-source AI-powered Hero Agent studio. Verify generated repos, Workers, and game logic before deploying."
 bundle_id_prefix: "org.coloradostartups"
 distribution:
   linux_free: true

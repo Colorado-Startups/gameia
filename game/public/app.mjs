@@ -3,7 +3,7 @@
 
 // Dynamic 5-step onboarding wizard lives in ./wizard.mjs so static client lists never enter tracked UI code.
 const ARCHETYPES = [['directory', 'Resource Directory & Atlas', '#0ea5e9'], ['calendar', 'Topic & Region Calendar', '#8b5cf6'], ['community', 'Gamified Community Guild', '#10b981'], ['workflow', 'AI Assistant & Workflow Hub', '#38bdf8'], ['custom', 'Custom Character App', '#f59e0b']];
-const BOSS_AUDITS = ['[Security] Strict CSP (+100 XP)', '[Privacy] AI Disclosure (+100 XP)', '[Reliability] MCP Conformance (+100 XP)', '[Budget] 0 Crons & <=25k Tris (+100 XP)', '[Licensing] Non-PRC OSS (+100 XP)'];
+const BOSS_AUDITS = ['[Security] Strict CSP (+100 XP)', '[Privacy] Hero Agent (AI) Disclosure (+100 XP)', '[Reliability] MCP Conformance (+100 XP)', '[Budget] 0 Crons & <=25k Tris (+100 XP)', '[Licensing] Non-PRC OSS (+100 XP)'];
 const OSS_PIPELINES = ['blender-3d (GPL-3.0-or-later)', 'blender-mcp (GPL-3.0-or-later)', 'blender-rigify (GPL-3.0-or-later)', 'gltf-transform (MIT)', 'meshoptimizer (MIT)', 'ktx2-basis (Apache-2.0)', 'comfyui-flux2-klein-4b (Apache-2.0)', 'material-maker (MIT)', 'comfyui-mochi-1 (Apache-2.0)', 'threejs-webgl (MIT)', 'pixijs-2d (MIT)', 'godot-mcp (MIT)', 'kokoro-webaudio (Apache-2.0)'];
 const PAID_BYO = ['Meshy 3D (Off)', 'Rive Editor (Off)', 'ElevenLabs (Off)', 'Suno (Off)', 'Bria Fibo 2.0 (2k/mo card, Off)'];
 const CAM = { hero: [25, 12, 1], orbit: [135, 18, 1.15], inspect: [240, -8, 1.65] };

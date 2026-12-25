@@ -2,7 +2,7 @@
 
 ![Gameia Portrait](https://coloradostartups.org/art/avatars/gameia.png)
 
-> Mother Gaia (`ga-MAY-uh`): open-source Character App Factory on [`@colorado-startups/character-kit`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0`), forging AI-connected 3D games across GitHub, Cloudflare Free Tier Workers (plus opt-in cardless Workers AI), Linux desktop apps, and Store companions.
+> Mother Gaia (`ga-MAY-uh`): open-source AI-powered **Hero Agent** Character App Factory ([`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147) on [`@colorado-startups/character-kit`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0`), forging AI-connected 3D games across GitHub, Cloudflare Free Tier Workers (plus opt-in cardless Workers AI), Linux desktop apps, and Store companions.
 
 ```mermaid
 flowchart LR
