@@ -2,7 +2,7 @@
 
 <img src="https://coloradostartups.org/art/avatars/gameia.png" alt="Gameia (ga-MAY-uh) Portrait" width="120">
 
-> Mother Gaia creates complete Colorado Startups character apps with zero paid SaaS dependencies, `0` Worker crons, opt-in cardless Workers AI (`10,000` Neurons/day), and deterministic `character-kit v1.4.0` conformance.
+> Mother Gaia (Gameia) is an open-source AI-powered **Hero Agent** studio ([`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147) that creates complete Colorado Startups character apps with zero paid SaaS dependencies, `0` Worker crons, opt-in cardless Workers AI (`10,000` Neurons/day), and deterministic `character-kit v1.4.0` conformance.
 
 ```mermaid
 flowchart TB

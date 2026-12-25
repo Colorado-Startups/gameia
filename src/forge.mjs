@@ -32,7 +32,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   kitVersion: '1.4.0',
   bundleIdPrefix: 'org.coloradostartups',
   disclosure:
-    'Gameia is an open-source AI agent character app studio. Verify generated repos, Workers, and game logic before deploying.',
+    'Gameia is an open-source AI-powered Hero Agent studio. Verify generated repos, Workers, and game logic before deploying.',
   distribution: {
     linuxFree: true,
     storeApp: true,
