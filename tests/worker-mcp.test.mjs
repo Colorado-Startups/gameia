@@ -124,14 +124,14 @@ test('wrangler.jsonc declares zero crons and zero account_id; pack builds all 14
   const tmp = mkdtempSync(join(tmpdir(), 'gameia-pack-'));
   try {
     const out = buildAllClientPacks(tmp, { mcpUrl: 'https://custom.workers.dev/mcp' });
-    assert.equal(out.clientCount, 14);
+    assert.equal(out.clientCount, 23);
     assert.equal(out.mcpUrl, 'https://custom.workers.dev/mcp');
     assert.equal(existsSync(join(tmp, 'server.json')), true);
     assert.equal(existsSync(join(tmp, 'ai-clients.json')), true);
     const pubOut = join(tmp, 'public-generated');
     buildAllClientPacks(tmp, { mcpUrl: 'https://custom.workers.dev/mcp', publicDir: pubOut });
     const pubClients = JSON.parse(readFileSync(join(pubOut, 'ai-clients.json'), 'utf8'));
-    assert.equal(pubClients.count, 14);
+    assert.equal(pubClients.count, 23);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -180,8 +180,8 @@ test('Worker serves /health, /api/health, /api/clients, SSRF-guarded /api/verify
   );
   assert.equal(clientsRes.status, 200);
   const clientsJson = await clientsRes.json();
-  assert.equal(clientsJson.count, 14);
-  assert.equal(clientsJson.clients.length, 14);
+  assert.equal(clientsJson.count, 23);
+  assert.equal(clientsJson.clients.length, 23);
 
   // Cross-origin CSRF rejection
   const csrfRes = await handler(new Request('https://gameia-test.workers.dev/api/verify-mcp', {
