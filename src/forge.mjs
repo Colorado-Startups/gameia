@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.4.0.
+// Core Mother Gaia Forge engine built on @colorado-startups/character-kit v1.9.0.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -29,7 +29,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   tagline: 'Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub.',
   archetype: 'custom',
   repoOwner: 'Colorado-Startups',
-  kitVersion: '1.4.0',
+  kitVersion: '1.9.0',
   bundleIdPrefix: 'org.coloradostartups',
   disclosure:
     'Gameia is an open-source AI-powered Hero Agent studio. Verify generated repos, Workers, and game logic before deploying.',
