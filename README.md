@@ -2,7 +2,7 @@
 
 ![Gameia Portrait](https://coloradostartups.org/art/avatars/gameia.png)
 
-> Mother Gaia (`ga-MAY-uh`): open-source AI-powered **Hero Agent** Character App Factory ([`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147) on [`@colorado-startups/character-kit`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0`), forging AI-connected 3D games across GitHub, Cloudflare Free Tier Workers (plus opt-in cardless Workers AI), Linux desktop apps, and Store companions.
+> Mother Gaia (`ga-MAY-uh`): open-source AI-powered **Hero Agent** Character App Factory ([`Colorado-Startups/brand@v6.1.0`](https://github.com/Colorado-Startups/brand/releases/tag/v6.1.0), Decisions 147 and 151 to 154; [`61797e5`](https://github.com/Colorado-Startups/brand/commit/61797e565d68f7ef5d9a32f456411a9963139d07), Decisions 155 and 156; docs head [`f52e518`](https://github.com/Colorado-Startups/brand/commit/f52e51812b95cf82a4bac42d84e92ac3d1a900e5)) on [`@colorado-startups/character-kit`](https://github.com/Colorado-Startups/character-kit) (`v1.4.0`), forging AI-connected 3D games across GitHub, Cloudflare Free Tier Workers (plus opt-in cardless Workers AI), Linux desktop apps, and Store companions.
 
 ```mermaid
 flowchart LR
