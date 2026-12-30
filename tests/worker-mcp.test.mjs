@@ -115,7 +115,7 @@ test('Gameia Worker passes MCP conformance, server card routes, 5-step skeleton,
   assert.equal(fetchedUrl, 'https://example.workers.dev/');
 });
 
-test('wrangler.jsonc declares zero crons and zero account_id; pack builds all 14 AI clients', () => {
+test('wrangler.jsonc declares zero crons and zero account_id; pack builds all 23 AI clients', () => {
   const wrangler = JSON.parse(readFileSync(new URL('../worker/wrangler.jsonc', import.meta.url), 'utf8'));
   assert.equal(Object.hasOwn(wrangler, 'account_id'), false);
   assert.equal(wrangler.triggers?.crons?.length ?? 0, 0);
@@ -172,7 +172,7 @@ test('Worker serves /health, /api/health, /api/clients, SSRF-guarded /api/verify
   const card = await cardRes.json();
   assert.equal(card.remotes[0].url, 'https://override.workers.dev/mcp');
 
-  // Dynamic 14 AI clients endpoint
+  // Dynamic 23 AI clients endpoint
   const clientsRes = await workerEntry.fetch(
     new Request('https://gameia-test.workers.dev/api/clients?slug=solforge&name=Solforge'),
     {},
