@@ -240,7 +240,7 @@ test('Worker serves /health, /api/health, /api/clients, SSRF-guarded /api/verify
     const edgeRes = await workerEntry.fetch(new Request(`https://gameia-test.workers.dev/api/clients?${edgeQs}`), {}, {});
     assert.equal(edgeRes.status, 200, `Edge query failed: ${edgeQs}`);
     const edgeJson = await edgeRes.json();
-    assert.equal(edgeJson.count, 14);
+    assert.equal(edgeJson.count, 23);
   }
 
   // Method enforcement (405), IPv6/.internal SSRF blocks, SSE parsing, >4096 body cap (413), >65536 response cap, and 429 rate limit
