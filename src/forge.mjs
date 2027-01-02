@@ -29,7 +29,7 @@ export const GAMEIA_BLUEPRINT_INPUT = Object.freeze({
   tagline: 'Mother Gaia character app factory building 3D AI-connected games on Cloudflare and GitHub.',
   archetype: 'custom',
   repoOwner: 'Colorado-Startups',
-  kitVersion: '1.9.0',
+  kitVersion: '1.10.2',
   bundleIdPrefix: 'org.coloradostartups',
   disclosure:
     'Gameia is an open-source AI-powered Hero Agent studio. Verify generated repos, Workers, and game logic before deploying.',
